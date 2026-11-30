@@ -15,6 +15,7 @@ export { MAX_ONLINE }
 
 const NAME_KEY = 'gursch.v1.onlineName'
 const EMOJI_KEY = 'gursch.v1.onlineEmoji'
+const GAME_KEY = 'gursch.v1.onlineGame'
 
 function read(key: string): string | null {
   try {
@@ -31,6 +32,17 @@ function write(key: string, value: string) {
     // Not essential: it is asked for again next time.
   }
 }
+
+function forget(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Nothing was saved, so there is nothing to forget.
+  }
+}
+
+/** The lobby this device is playing in, so a player who closed it can find the way back. */
+export const savedGame = (): string | null => read(GAME_KEY)
 
 export const savedName = (): string => read(NAME_KEY) ?? ''
 export const saveName = (name: string) => write(NAME_KEY, name)
@@ -83,6 +95,15 @@ export function useLobby(code: string) {
       stop?.()
     }
   }, [code])
+
+  // Remember the lobby while this player is in it, and forget it once the game is over or they are out of it.
+  useEffect(() => {
+    if (load.status === 'missing' || (lobby && (lobby.status === 'closed' || (uid && !lobby.members[uid])))) {
+      if (savedGame() === code) forget(GAME_KEY)
+    } else if (lobby && uid && lobby.members[uid]) {
+      write(GAME_KEY, code)
+    }
+  }, [load.status, lobby, uid, code])
 
   const seated = Boolean(uid && lobby?.seats.includes(uid) && lobby.status === 'playing')
   useEffect(() => {

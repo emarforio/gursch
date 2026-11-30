@@ -258,6 +258,7 @@ export const sv: Dictionary = {
     hostNote: 'Skapa en lobby och skicka länken till de andra. Kräver ett Google-konto.',
     joinGame: 'Gå med i ett spel',
     joinNote: 'Skriv in koden du har fått. Inget konto behövs.',
+    returnToGame: 'Tillbaka till ditt spel',
     code: 'Lobbykod',
     signInToCreate: 'Logga in med Google för att starta ett spel. De andra kan gå med utan konto.',
     join: 'Gå med',
