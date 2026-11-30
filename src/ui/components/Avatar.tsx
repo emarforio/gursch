@@ -1,7 +1,8 @@
+/** `size` is in pixels at the normal text size, and grows with it. */
 type Props = { name: string; avatar?: string; size?: number }
 
 export function Avatar({ name, avatar, size = 40 }: Props) {
-  const style = { width: size, height: size, fontSize: size * 0.42 }
+  const style = { width: `${size / 16}rem`, height: `${size / 16}rem`, fontSize: `${(size * 0.42) / 16}rem` }
   if (avatar) {
     return <img src={avatar} alt="" style={style} className="shrink-0 rounded-full object-cover" />
   }
