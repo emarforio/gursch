@@ -184,7 +184,7 @@ function Seat({ id, name, emoji, game, result, style, onOpen, seatRef }: SeatPro
       onClick={onOpen}
       aria-label={t.play.seatPlays(name)}
       aria-current={turn ? 'step' : undefined}
-      className={`absolute flex w-max max-w-22 -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
+      className={`absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
         turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
       }`}
       style={style}
@@ -201,7 +201,8 @@ function Seat({ id, name, emoji, game, result, style, onOpen, seatRef }: SeatPro
           {emoji}
         </span>
       )}
-      <span className="max-w-full truncate text-sm font-semibold">{name}</span>
+      {/* Never cut off: names are at most 12 characters, so the seat grows to fit instead. */}
+      <span className="text-sm font-semibold whitespace-nowrap">{name}</span>
       <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${turn ? '' : 'text-muted'}`}>
         {score !== undefined ? score : t.play.cardCount(game.handSizes[id] ?? 0)}
         {out && ` · ${t.play.out}`}
