@@ -440,6 +440,7 @@ export const sv: Dictionary = {
     notFound: 'Sessionen finns inte',
     backToHistory: 'Tillbaka till historiken',
     backToGame: 'Tillbaka till spelet',
+    openTable: 'Öppna spelbordet',
     stats: 'Statistik för sessionen',
     settingsNote: 'Ändringarna gäller kommande rundor. Rundor som redan är spelade behåller sina belopp.',
     fixFormula: 'Rätta formeln innan du sparar nästa runda.',

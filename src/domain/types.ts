@@ -56,6 +56,8 @@ export type Session = {
   seats: string[]
   /** Manual override of the suggested deal for the next round. */
   dealOverride?: number
+  /** The code of the online lobby this game is played in, when it is played online. */
+  lobby?: string
   rounds: Round[]
 }
 
