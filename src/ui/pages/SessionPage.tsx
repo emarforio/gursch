@@ -5,6 +5,7 @@ import { useT } from '../../i18n'
 import { Button } from '../components/Button'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
 import { ConfirmButton } from '../components/Controls'
+import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { SharePanel } from '../components/SharePanel'
@@ -75,14 +76,16 @@ export function SessionPage() {
       {online && !ended && (
         <Link
           to={`/lobby/${session.lobby}`}
-          className="mt-4 flex h-11 items-center justify-center rounded-lg bg-accent font-medium text-accent-text"
+          className="mt-4 flex h-11 items-center justify-center gap-2 rounded-lg bg-accent font-medium text-accent-text"
         >
+          <Icon name="card" />
           {t.session.openTable}
         </Link>
       )}
 
       {isCurrent && (
-        <Link to="/" className="mt-4 flex h-11 items-center justify-center rounded-lg bg-accent font-medium text-accent-text">
+        <Link to="/" className="mt-4 flex h-11 items-center justify-center gap-2 rounded-lg bg-accent font-medium text-accent-text">
+          <Icon name="back" />
           {t.session.backToGame}
         </Link>
       )}
@@ -90,8 +93,9 @@ export function SessionPage() {
       {rounds > 0 && (
         <Link
           to={`/stats?session=${session.id}`}
-          className="mt-3 flex h-11 items-center justify-center rounded-lg bg-sunken font-medium"
+          className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg bg-sunken font-medium"
         >
+          <Icon name="stats" />
           {t.session.stats}
         </Link>
       )}
@@ -119,17 +123,19 @@ export function SessionPage() {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {!ended && !online && (
-          <Link to={`/session/${session.id}/seating`} className="flex h-9 items-center rounded-lg bg-sunken px-3 text-sm font-medium">
+          <Link to={`/session/${session.id}/seating`} className="flex h-9 items-center gap-1.5 rounded-lg bg-sunken px-3 text-sm font-medium">
+            <Icon name="players" size={16} />
             {t.session.changePlayers}
           </Link>
         )}
-        {!ended && <ConfirmButton label={t.session.end} onConfirm={end} />}
+        {!ended && <ConfirmButton label={t.session.end} onConfirm={end} icon="flag" />}
         {ended && !otherRunning && (
-          <Button size="sm" onClick={reopen}>
+          <Button size="sm" className="flex items-center gap-1.5" onClick={reopen}>
+            <Icon name="redeal" size={16} />
             {t.session.reopen}
           </Button>
         )}
-        <ConfirmButton label={t.session.delete} onConfirm={remove} danger />
+        <ConfirmButton label={t.session.delete} onConfirm={remove} danger icon="trash" />
       </div>
     </section>
   )

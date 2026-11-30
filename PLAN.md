@@ -207,6 +207,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 - If there is a tie for lowest or highest, the summary first shows "Who led the last trick?" with one button per player.
 - "Save round" stores it and resets the screen for the next round. A normal round is one tap per player plus one.
 - Undo is available for the last saved round: after saving, a line under the entry offers it until the next round is saved or the page is left.
+- Below the entry are three buttons, each with an icon above its label: Change players, Share live and Settings and end session. Share live (added 2026-11-30 at Erik's request) opens the session's share panel in a dialog, so the spectate link can be made, copied or opened without leaving the game. It is left out when Firebase is not configured.
 - The screen is kept on while this screen is open (Screen Wake Lock API, `src/ui/wakeLock.ts`). It can be turned off on the Settings page; the choice is saved per device under `gursch.v1.keepAwake`.
 
 ## Visual design

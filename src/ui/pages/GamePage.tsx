@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { firebaseConfigured } from '../../data/config'
 import { newId, useStore } from '../../data/store'
 import { dealHint, maxDeal } from '../../domain/deal'
 import { currentDeal, suggestedDeal } from '../../domain/session'
 import type { Round, Session } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Stepper } from '../components/Controls'
+import { Icon } from '../components/Icon'
 import { RoundEntry } from '../components/RoundEntry'
 import type { RoundResult } from '../components/RoundEntry'
 import { ScoreTable } from '../components/ScoreTable'
+import { ShareDialog } from '../components/SharePanel'
 import { peopleOf } from '../format'
 import { useWakeLock } from '../wakeLock'
 
@@ -24,6 +27,7 @@ export function GamePage({ session }: { session: Session }) {
   const hint = dealHint(cards)
   // The session as it was before the round just saved here, so that round can be undone.
   const [beforeSave, setBeforeSave] = useState<Session | null>(null)
+  const [sharing, setSharing] = useState(false)
   const last = session.rounds.at(-1)
   const canUndo = beforeSave !== null && last !== undefined && beforeSave.rounds.length === session.rounds.length - 1
 
@@ -60,7 +64,8 @@ export function GamePage({ session }: { session: Session }) {
     repo.saveSession(v === suggested ? rest : { ...rest, dealOverride: v })
   }
 
-  const link = 'flex min-h-11 items-center justify-center rounded-lg bg-sunken px-3 py-2 text-center text-sm leading-tight font-medium'
+  // The icon above the label, so three fit side by side on a phone and are told apart at a glance.
+  const link = 'flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg bg-sunken px-2 py-2 text-center text-sm leading-tight font-medium'
 
   return (
     <section>
@@ -90,21 +95,31 @@ export function GamePage({ session }: { session: Session }) {
       {canUndo && (
         <p className="mt-3 flex items-center justify-between gap-3 text-sm text-muted" role="status">
           {t.game.saved(session.rounds.length)}
-          <button type="button" onClick={undo} className="-my-2 rounded-lg px-3 py-2 font-medium text-text underline">
+          <button type="button" onClick={undo} className="-my-2 flex items-center gap-1.5 rounded-lg px-3 py-2 font-medium text-text underline">
+            <Icon name="undo" size={16} />
             {t.game.undo}
           </button>
         </p>
       )}
 
       {/* Where to go for everything about the session other than entering scores. The labels say what is there. */}
-      <div className="mt-6 grid grid-cols-2 gap-2">
+      <div className={`mt-6 grid gap-2 ${firebaseConfigured ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <Link to={`/session/${session.id}/seating`} className={link}>
+          <Icon name="players" />
           {t.game.changePlayers}
         </Link>
+        {firebaseConfigured && (
+          <button type="button" onClick={() => setSharing(true)} className={link}>
+            <Icon name="share" />
+            {t.game.share}
+          </button>
+        )}
         <Link to={`/session/${session.id}`} className={link}>
+          <Icon name="settings" />
           {t.game.manage}
         </Link>
       </div>
+      {sharing && <ShareDialog session={session} onClose={() => setSharing(false)} />}
 
       <h2 className="mt-8 mb-2 truncate font-semibold">{session.name}</h2>
       <ScoreTable session={session} person={person} onPickRound={(id) => navigate(`/session/${session.id}/round/${id}`)} />
