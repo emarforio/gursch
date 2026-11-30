@@ -268,6 +268,8 @@ export const en = {
     signInToCreate: 'Sign in with Google to host a game. The others can join without an account.',
     join: 'Join',
     failed: 'Could not connect. Check your connection and try again.',
+    signInOff: 'Joining without an account is turned off in this app. Sign in with Google under Settings, or ask whoever runs the app to allow it.',
+    signInFailed: 'Could not sign you in to the game. Try again.',
     avatar: 'Your avatar',
     avatarTaken: 'taken',
   },

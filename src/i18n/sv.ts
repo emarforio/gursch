@@ -262,6 +262,8 @@ export const sv: Dictionary = {
     signInToCreate: 'Logga in med Google för att starta ett spel. De andra kan gå med utan konto.',
     join: 'Gå med',
     failed: 'Kunde inte ansluta. Kontrollera anslutningen och försök igen.',
+    signInOff: 'Att gå med utan konto är avstängt i den här appen. Logga in med Google under Inställningar, eller be den som sköter appen att tillåta det.',
+    signInFailed: 'Kunde inte logga in dig i spelet. Försök igen.',
     avatar: 'Din avatar',
     avatarTaken: 'upptagen',
   },
