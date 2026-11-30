@@ -7,11 +7,12 @@
   "scripts": {
     "dev": "vite",
     "dev:emulator": "vite --mode emulator",
-    "emulators": "firebase emulators:start --only auth,firestore --project demo-gursch --import=.emulator-data --export-on-exit",
+    "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions --project demo-gursch --import=.emulator-data --export-on-exit",
+    "functions:watch": "npm --prefix functions run watch",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && npm --prefix functions run typecheck"
   },
   "dependencies": {
     "firebase": "^13.2.0",

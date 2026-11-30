@@ -1,0 +1,23 @@
+{
+  "name": "gursch-functions",
+  "private": true,
+  "description": "The dealer for online games: runs every lobby operation on the server, so no device sees the deck or the other hands.",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=lib/index.js --external:firebase-admin --external:firebase-functions",
+    "watch": "npm run build -- --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

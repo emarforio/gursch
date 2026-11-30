@@ -20,14 +20,14 @@ Gursch (även Gurch, Gurka) är ett kort sticktagningsspel. En runda är en enda
 
 ### Små givar
 
-- **1 kort var:** kortet delas ut nedvänt och inget byte är tillåtet. För att avgöra vem som blir ledare får alla sedan ett extra kort uppvänt. Den som får det högsta extrakortet blir ledare, och lika avgörs som vanligt. Extrakorten slängs och bara det nedvända kortet behålls.
+- **1 kort var:** kortet delas ut nedvänt och inget byte är tillåtet. För att avgöra vem som börjar får alla sedan ett extra kort uppvänt. Den som får det högsta extrakortet börjar, och lika avgörs som vanligt. Extrakorten slängs och bara det nedvända kortet behålls.
 - **2 kort var:** delas ut som vanligt (sista kortet uppvänt), men det första bytet hoppas över. Ett öppet byte kan fortfarande göras.
 
-## Ledaren
+## Vem som börjar
 
-Spelaren med det högsta uppvända kortet är **ledare** för rundan. Ledaren bestämmer det första bytet och spelar ut först.
+Spelaren med det högsta uppvända kortet **börjar** rundan: hen bestämmer det första bytet och spelar ut först.
 
-Om två eller fler spelare har lika högt uppvänt kort får var och en av dem ett extra kort, och det högsta extrakortet avgör vem som blir ledare. Extrakorten ingår inte i spelet och läggs direkt i slänghögen.
+Om två eller fler spelare har lika högt uppvänt kort får var och en av dem ett extra kort, och det högsta extrakortet avgör vem som börjar. Extrakorten ingår inte i spelet och läggs direkt i slänghögen.
 
 ## Byten
 
@@ -35,15 +35,15 @@ Att ”byta” betyder alltid att slänga kort och dra nya ur leken. Spelarna by
 
 ### Slänga en svag hand (före första bytet)
 
-En spelare vars hand bara innehåller kort med valör 2–10 får slänga hela handen och få en ny. Spelaren måste säga till och visa handen för de andra **innan** ledaren har sagt hur många kort som ska bytas. De nya korten delas ut direkt, och spelaren måste ändå vara med i det första bytet efteråt.
+En spelare vars hand bara innehåller kort med valör 2–10 får slänga hela handen och få en ny. Spelaren måste säga till och visa handen för de andra **innan** den som börjar har sagt hur många kort som ska bytas. De nya korten delas ut direkt, och spelaren måste ändå vara med i det första bytet efteråt.
 
 ### Första bytet (tvingande)
 
 1. Alla tittar på sina kort.
-2. Ledaren bestämmer hur många kort som byts: inga, alla eller något däremellan.
+2. Den som börjar bestämmer hur många kort som byts: inga, alla eller något däremellan.
 3. **Alla måste byta exakt så många kort**, vare sig de vill eller inte.
 4. Alla lägger först så många kort i slänghögen.
-5. Nya kort delas sedan ut till en spelare i taget, med början hos ledaren och vidare medsols.
+5. Nya kort delas sedan ut till en spelare i taget, med början hos den som börjar och vidare medsols.
 6. Om de nya korten tar slut blandas slänghögen och används.
 
 ### Öppet byte (frivilligt)
@@ -56,7 +56,7 @@ Efter det första bytet får vilken spelare som helst föreslå ett öppet byte 
 
 ## Spela stick
 
-Ledaren spelar ut i första sticket. Spelet går medsols och varje stick är exakt ett varv.
+Den som börjar rundan spelar ut i första sticket. Spelet går medsols och varje stick är exakt ett varv.
 
 ### Följa ett ensamt kort
 
@@ -96,6 +96,17 @@ En spelare som tidigare i samma stick inte klarade ribban har förlorat det stic
 4. A spelar en 10 och höjer ribban igen.
 5. B måste spela ett andra kort men kan inte vinna sticket vad B än spelar, så B spelar en 4.
 
+**Exempel 3** — höja vid påfyllnad:
+
+1. A spelar en ensam 8.
+2. B spelar en 8.
+3. C spelar två 10:or.
+4. A saknar ett kort men spelar två damer i stället. Det höjer ribban till dam och sticket till tre kort var.
+5. B måste nu spela två kort till mot damerna.
+6. C måste spela ett kort till mot en dam, eller mot B:s kort om B höjde ribban.
+
+Bara en spelare som fortfarande är med i sticket får höja så här. Om B hade spelat sitt lägsta kort i steg 2 i stället för att matcha 8:an hade B varit ute och bara fått lägga det kort som fattas.
+
 ## Rundans slut
 
 Rundan slutar med det sista sticket.
@@ -115,7 +126,7 @@ Samma sak gäller en troffel när alla har tre kort kvar (poäng 6–42) och en 
 
 ## Mellan rundorna
 
-Poängen skrivs upp, leken blandas och en ny runda delas ut enligt givregeln. En ny ledare utses av de uppvända korten.
+Poängen skrivs upp, leken blandas och en ny runda delas ut enligt givregeln. De uppvända korten avgör vem som börjar den nya rundan.
 
 ## Pengar
 
@@ -129,13 +140,20 @@ där `max_score` är förlorarens poäng och `min_score` är vinnarens poäng. I
 
 ## Spela online
 
-Appen kan dela ut och sköta spelet när alla spelar på sin egen telefon. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. Den spelarens telefon delar ut korten, så den måste ha spelet öppet. Poäng och pengar förs automatiskt.
+Appen kan dela ut och sköta spelet när alla spelar på sin egen telefon. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens telefon, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
+
+Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och din telefon plingar när det är din tur (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
+
+Korten som alla spelar ligger kvar på bordet framför dem. Tryck på en spelare för att se allt den har spelat i rundan.
 
 Där reglerna ovan lämnar något öppet spelar appen så här:
 
-- **Slänga en svag hand** går bara medan ledaren bestämmer det första bytet. Det går alltså inte i rundor med ett eller två kort. Den nya handen har inget uppvänt kort.
+- **Slänga en svag hand** går bara medan den som börjar bestämmer det första bytet. Det går alltså inte i rundor med ett eller två kort. Den nya handen har inget uppvänt kort.
 - **Öppna byten** kan föreslås av vem som helst, ett i taget och hur många gånger som helst, tills alla har tryckt på ”Redo att spela”. Ett öppet byte kan vara högst lika många kort som man har på handen.
-- **Kort som alla har sett** visas vid spelarens namn så länge de finns kvar på handen: det uppvända kortet från given och kort som tagits i ett öppet byte.
-- **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban.
-- **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, leder sticket men höjer inte ribban.
+- **Det uppvända kortet från given** visas vid spelarens namn bara tills det första bytet är bestämt (med två kort var, tills spelet börjar). Sedan får man komma ihåg det.
+- **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort från varje spelare.
+- **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.
 - **Ett påfyllnadskort** som är lika med eller slår ribban leder sticket, och dess valör blir den nya ribban. En spelare som redan är ute ur sticket måste ändå följa regeln men kan inte vinna det.
+- **När rundan är slut** får vinnaren en krona och förloraren en ledsen min.
+- **Med ett kort var** tittar alla på sitt kort och trycker på ”Redo att spela”. Sedan visas alla kort på en gång.
+- **När du inte har något val**, till exempel med ditt sista kort, spelar appen dina kort åt dig.

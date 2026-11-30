@@ -33,7 +33,7 @@ import type { Player, Session } from '../domain/types'
 import { firebaseOptions } from './config'
 import type { Data, Repository, Settings } from './repository'
 
-const app = initializeApp(firebaseOptions)
+export const app = initializeApp(firebaseOptions)
 export const auth = getAuth(app)
 export const db = initializeFirestore(app, {
   // Keeps a copy on the device so the app works offline and syncs later.

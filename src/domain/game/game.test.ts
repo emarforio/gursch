@@ -3,7 +3,7 @@ import { DECK, isWeakHand, shuffle, sortCards, valueOf } from './cards'
 import type { Card } from './cards'
 import { apply, GameError, maxOpenTrade, newRound, publicView } from './engine'
 import type { Action, GameState } from './engine'
-import { applyPlay, checkPlay, startTrick } from './trick'
+import { applyPlay, checkPlay, legalPlays, selectable, startTrick } from './trick'
 import type { Trick } from './trick'
 
 /** A card of the given value; `n` picks the suit so several cards of one value can be made. */
@@ -107,6 +107,20 @@ describe('playing several cards', () => {
     expect(t.holderId).toBe('A')
   })
 
+  it('keeps the lead with the set when different cards beat it', () => {
+    // A single 7, then a doffel of 7s takes the lead. An 8 and a 10 stay in the trick but do not lead it.
+    const hands = { A: [c(7), c(9), c(3)], B: [c(7, 1), c(7, 2), c(4)], C: [c(8), c(10), c(2)] }
+    const t = playAll(hands, [
+      ['A', [c(7)]],
+      ['B', [c(7, 1), c(7, 2)]],
+      ['C', [c(8), c(10)]],
+    ])
+    expect(t.bar).toBe(7)
+    expect(t.out).toEqual([])
+    expect(t.holderId).toBe('B')
+    expect(t.turnId).toBe('A')
+  })
+
   it('example 1: a late top-up that matches the bar wins', () => {
     const hands = { A: [c(8), c(10, 2), c(2)], B: [c(10), c(10, 1), c(5)], C: [c(11), c(3), c(12)] }
     const t = playAll(hands, [
@@ -145,6 +159,52 @@ describe('playing several cards', () => {
     expect(checkPlay(t, 'B', [c(9, 1), c(9, 2), c(12)], [c(9, 1), c(9, 2)])).toBeNull()
   })
 
+  it('lets a player still in the trick raise with a set on a top-up', () => {
+    // A plays an 8, B follows with an 8, C raises with two 10s. A then raises again with two queens.
+    const hands = {
+      A: [c(8), c(12), c(12, 1), c(2)],
+      B: [c(8, 1), c(13), c(14), c(3)],
+      C: [c(10), c(10, 1), c(14, 1), c(4)],
+    }
+    let t = playAll(hands, [
+      ['A', [c(8)]],
+      ['B', [c(8, 1)]],
+      ['C', [c(10), c(10, 1)]],
+    ])
+    expect(t.turnId).toBe('A')
+    t = playAll(hands, [['A', [c(12), c(12, 1)]]], t)
+    expect(t.required).toBe(3)
+    expect(t.bar).toBe(12)
+    expect(t.holderId).toBe('A')
+    // B now needs two more cards against the queens, and C one more.
+    expect(t.turnId).toBe('B')
+    expect(checkPlay(t, 'B', hands.B, [c(13)])).toBe('tooFew')
+    t = playAll(hands, [['B', [c(13), c(14)]]], t)
+    expect(t.holderId).toBe('B')
+    expect(t.turnId).toBe('C')
+    expect(checkPlay(t, 'C', hands.C, [c(14, 1)])).toBeNull()
+    // No trick can need more than four cards each.
+    expect(checkPlay(t, 'C', [c(14, 1), c(14, 2), c(14, 3), c(4)], [c(14, 1), c(14, 2), c(14, 3)])).toBe('overFoffel')
+  })
+
+  it('does not let a player who is out raise on a top-up', () => {
+    // A plays an 8, B plays the lowest card, C plays two 10s, A beats a 10 with a jack.
+    const hands = { A: [c(8), c(11), c(2)], B: [c(4), c(13), c(13, 1), c(5)], C: [c(10), c(10, 1), c(3)] }
+    let t = playAll(hands, [
+      ['A', [c(8)]],
+      ['B', [c(4)]],
+      ['C', [c(10), c(10, 1)]],
+      ['A', [c(11)]],
+    ])
+    expect(t.turnId).toBe('B')
+    expect(checkPlay(t, 'B', hands.B, [c(13), c(13, 1)])).toBe('outCannotRaise')
+    expect(legalPlays(t, 'B', hands.B).every((p) => p.length === 1)).toBe(true)
+    // B plays a king but has given up the trick by not beating the first card.
+    t = playAll(hands, [['B', [c(13)]]], t)
+    expect(t.turnId).toBeNull()
+    expect(t.holderId).toBe('A')
+  })
+
   it('needs exactly the missing cards on a top-up', () => {
     const hands = { A: [c(8), c(10), c(13)], B: [c(9), c(9, 1), c(2)], C: [c(11), c(11, 1), c(3)] }
     const t = playAll(hands, [
@@ -152,8 +212,37 @@ describe('playing several cards', () => {
       ['B', [c(9), c(9, 1)]],
       ['C', [c(11), c(11, 1)]],
     ], startTrick(seats, 'A'))
-    expect(checkPlay(t, 'A', hands.A, [c(10), c(13)])).toBe('tooMany')
+    expect(checkPlay(t, 'A', hands.A, [c(10), c(13)])).toBe('notASet')
     expect(checkPlay(t, 'A', hands.A, [c(13)])).toBeNull()
+  })
+})
+
+describe('legal plays', () => {
+  it('lists only what the rules allow when following a single card', () => {
+    const t = playAll({ A: [c(8)] }, [['A', [c(8)]]])
+    const hand = [c(3), c(6), c(8, 1), c(12), c(12, 1)]
+    const plays = legalPlays(t, 'B', hand).map((p) => p.map(valueOf).sort((a, b) => a - b))
+    expect(plays).toEqual(expect.arrayContaining([[3], [8], [12], [12, 12]]))
+    expect(plays).not.toContainEqual([6])
+    expect(plays).toHaveLength(5)
+    expect(legalPlays(t, 'C', hand)).toEqual([])
+  })
+
+  it('offers the cards that can still complete a play', () => {
+    const t = playAll({ A: [c(6), c(6, 1)] }, [['A', [c(6), c(6, 1)]]])
+    const hand = [c(4), c(5), c(11), c(13)]
+    expect([...selectable(t, 'B', hand, [])].map(valueOf).sort((a, b) => a - b)).toEqual([4, 5, 11, 13])
+    // With the jack chosen, the other card must be the 4 (the lowest) or the king.
+    expect([...selectable(t, 'B', hand, [c(11)])].map(valueOf).sort((a, b) => a - b)).toEqual([4, 13])
+    // With the 5 chosen, only the 4 makes it the two lowest.
+    expect([...selectable(t, 'B', hand, [c(5)])].map(valueOf)).toEqual([4])
+  })
+
+  it('lets a trick start with any card or set', () => {
+    const t = startTrick(seats, 'A')
+    const hand = [c(6), c(6, 1), c(7)]
+    expect([...selectable(t, 'A', hand, [c(6)])]).toEqual([c(6, 1)])
+    expect(legalPlays(t, 'A', hand)).toHaveLength(4)
   })
 })
 
@@ -161,7 +250,7 @@ describe('playing several cards', () => {
 function rigged(hands: Record<string, Card[]>, leaderId = 'A'): GameState {
   const s = newRound(seats, hands.A!.length, seeded(1))
   s.hands = structuredClone(hands)
-  s.known = { A: [], B: [], C: [] }
+  s.faceUp = {}
   s.leaderId = leaderId
   s.phase = 'play'
   s.trick = startTrick(seats, leaderId)
@@ -179,9 +268,9 @@ describe('a round', () => {
     const all = Object.values(s.hands).flat()
     expect(all).toHaveLength(24)
     expect(new Set([...all, ...s.deck, ...s.discard]).size).toBe(52)
-    for (const id of s.seats) expect(s.known[id]).toEqual([s.hands[id]!.at(-1)])
-    const top = Math.max(...s.seats.map((id) => valueOf(s.known[id]![0]!)))
-    const tied = s.seats.filter((id) => valueOf(s.known[id]![0]!) === top)
+    for (const id of s.seats) expect(s.faceUp[id]).toBe(s.hands[id]!.at(-1))
+    const top = Math.max(...s.seats.map((id) => valueOf(s.faceUp[id]!)))
+    const tied = s.seats.filter((id) => valueOf(s.faceUp[id]!) === top)
     expect(tied).toContain(s.leaderId)
     if (tied.length > 1) expect(s.leaderDraws.length).toBeGreaterThan(0)
     expect(s.phase).toBe('firstTrade')
@@ -200,9 +289,40 @@ describe('a round', () => {
   it('deals one card face down and picks the leader with extra cards', () => {
     const s = newRound(seats, 1, seeded(3))
     expect(s.leaderDraws.length).toBeGreaterThan(0)
-    expect(s.known).toEqual({ A: [], B: [], C: [] })
+    expect(s.faceUp).toEqual({})
+    expect(s.phase).toBe('openTrade')
+  })
+
+  it('shows all the cards of a one card round once everyone is ready', () => {
+    let s = newRound(seats, 1, seeded(3))
+    const r = seeded(9)
+    const dealt = Object.fromEntries(seats.map((id) => [id, s.hands[id]!]))
+    expect(maxOpenTrade({ ...s, cardsLeft: s.deck.length + s.discard.length })).toBe(0)
+    expect(() => apply(s, 'A', { type: 'propose', count: 1 }, r)).toThrow(GameError)
+    s = apply(s, 'A', { type: 'ready' }, r)
+    s = apply(s, 'B', { type: 'ready' }, r)
+    expect(s.phase).toBe('openTrade')
+    s = apply(s, 'C', { type: 'ready' }, r)
+    expect(s.phase).toBe('over')
+    expect(s.tricks).toHaveLength(1)
+    expect(s.tricks[0]!.plays).toEqual(dealt)
+    expect(s.tricks[0]!.starterId).toBe(s.leaderId)
+  })
+
+  it('plays the last card of each hand by itself', () => {
+    // After the first trick everyone has one card left and nobody has a choice.
+    let s = rigged({ A: [c(5), c(9)], B: [c(6), c(10)], C: [c(7), c(11)] })
+    s = run(s, [
+      ['A', { type: 'play', cards: [c(5)] }],
+      ['B', { type: 'play', cards: [c(6)] }],
+    ])
     expect(s.phase).toBe('play')
-    expect(s.trick?.starterId).toBe(s.leaderId)
+    s = run(s, [['C', { type: 'play', cards: [c(7)] }]])
+    expect(s.phase).toBe('over')
+    expect(s.tricks.map((t) => t.plays)).toEqual([
+      { A: [c(5)], B: [c(6)], C: [c(7)] },
+      { A: [c(9)], B: [c(10)], C: [c(11)] },
+    ])
   })
 
   it('skips the first trade with two cards each', () => {
@@ -213,11 +333,16 @@ describe('a round', () => {
     let s = newRound(seats, 5, seeded(4))
     const leader = s.leaderId
     const other = seats.find((id) => id !== leader)!
-    expect(() => apply(s, other, { type: 'chooseTrade', count: 2 }, seeded(1))).toThrow(GameError)
-    s = run(s, [[leader, { type: 'chooseTrade', count: 2 }]])
-    expect(s.phase).toBe('firstDiscard')
+    expect(() => apply(s, other, { type: 'chooseTrade', cards: s.hands[other]!.slice(0, 2) }, seeded(1))).toThrow(GameError)
+    expect(() => apply(s, leader, { type: 'chooseTrade', cards: s.hands[other]!.slice(0, 2) }, seeded(1))).toThrow('notInHand')
     const before = structuredClone(s.hands)
-    for (const id of seats) s = run(s, [[id, { type: 'discard', cards: before[id]!.slice(0, 2) }]])
+    // The starter picks their two cards, which sets the count for everyone.
+    s = run(s, [[leader, { type: 'chooseTrade', cards: before[leader]!.slice(0, 2) }]])
+    expect(s.phase).toBe('firstDiscard')
+    expect(s.tradeCount).toBe(2)
+    expect(publicView(s).chosen).toEqual([leader])
+    expect(() => apply(s, leader, { type: 'discard', cards: before[leader]!.slice(0, 2) }, seeded(1))).toThrow('alreadyDone')
+    for (const id of seats) if (id !== leader) s = run(s, [[id, { type: 'discard', cards: before[id]!.slice(0, 2) }]])
     expect(s.phase).toBe('openTrade')
     for (const id of seats) {
       expect(s.hands[id]).toHaveLength(5)
@@ -227,22 +352,48 @@ describe('a round', () => {
     expect(s.discard).toHaveLength(6 + s.leaderDraws.reduce((n, d) => n + Object.keys(d).length, 0))
   })
 
+  it('marks the new cards of a trade and forgets them once the player plays', () => {
+    let s = newRound(seats, 5, seeded(4))
+    expect(Object.keys(s.faceUp)).toHaveLength(3)
+    const before = structuredClone(s.hands)
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: before[s.leaderId]!.slice(0, 2) }]])
+    // The face-up cards of the deal are not shown once the first trade is chosen.
+    expect(s.faceUp).toEqual({})
+    for (const id of seats) if (id !== s.leaderId) s = run(s, [[id, { type: 'discard', cards: before[id]!.slice(0, 2) }]])
+    for (const id of seats) {
+      expect(s.fresh[id]).toHaveLength(2)
+      expect(s.hands[id]!.slice(3)).toEqual(s.fresh[id])
+    }
+    expect((publicView(s) as Record<string, unknown>).fresh).toBeUndefined()
+    // The marks go at the next step: here, play starting.
+    s = run(s, seats.map((id) => [id, { type: 'ready' }] as [string, Action]))
+    for (const id of seats) expect(s.fresh[id]).toEqual([])
+  })
+
+  it('shows the face-up cards of a two card deal until play starts', () => {
+    let s = newRound(seats, 2, seeded(3))
+    expect(Object.keys(s.faceUp)).toHaveLength(3)
+    s = run(s, seats.map((id) => [id, { type: 'ready' }] as [string, Action]))
+    expect(s.faceUp).toEqual({})
+  })
+
   it('lets a weak hand be thrown only before the leader chooses', () => {
     let s = newRound(seats, 3, seeded(5))
     s.hands.B = [c(2), c(5), c(10)]
     s = run(s, [['B', { type: 'throw' }]])
     expect(s.thrown).toEqual([{ playerId: 'B', cards: [c(2), c(5), c(10)] }])
     expect(s.hands.B).toHaveLength(3)
-    expect(s.known.B).toEqual([])
+    expect(s.faceUp.B).toBeUndefined()
+    expect(s.fresh.B).toEqual(s.hands.B)
     s.hands.C = [c(2), c(5, 1), c(13)]
     expect(() => apply(s, 'C', { type: 'throw' }, seeded(1))).toThrow('notWeak')
-    s = run(s, [[s.leaderId, { type: 'chooseTrade', count: 0 }]])
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }]])
     expect(() => apply(s, 'B', { type: 'throw' }, seeded(1))).toThrow('wrongPhase')
   })
 
   it('runs an open trade that everyone agrees to', () => {
     let s = newRound(seats, 4, seeded(6))
-    s = run(s, [[s.leaderId, { type: 'chooseTrade', count: 0 }], ['A', { type: 'propose', count: 2 }]])
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'propose', count: 2 }]])
     expect(s.phase).toBe('openVote')
     s = run(s, [['B', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }]])
     expect(s.phase).toBe('openTake')
@@ -258,8 +409,9 @@ describe('a round', () => {
     expect(s.phase).toBe('openTrade')
     expect(s.hands.A).toContain(offered.A![0])
     expect(s.hands.A).not.toContain(handA[0])
-    expect(s.known.A).toContain(offered.A![0])
-    expect(s.known.C).toEqual(expect.arrayContaining(offered.C!))
+    expect(s.fresh.A).toEqual([offered.A![0]])
+    expect(s.fresh.B).toEqual([])
+    expect(s.fresh.C).toEqual(offered.C)
     expect(s.hands.C).toHaveLength(4)
   })
 
@@ -285,14 +437,11 @@ describe('a round', () => {
       ['B', { type: 'play', cards: [c(3)] }],
       ['C', { type: 'play', cards: [c(7)] }],
     ])
-    expect(s.lastTrick!.holderId).toBe('A')
-    expect(s.trick!.starterId).toBe('A')
-    s = run(s, [
-      ['A', { type: 'play', cards: [c(4)] }],
-      ['B', { type: 'play', cards: [c(9)] }],
-      ['C', { type: 'play', cards: [c(12)] }],
-    ])
+    // Everyone has one card left, so the last trick plays by itself.
     expect(s.phase).toBe('over')
+    expect(s.tricks[0]!.holderId).toBe('A')
+    expect(s.tricks[1]!.starterId).toBe('A')
+    expect(s.tricks[1]!.plays).toEqual({ A: [c(4)], B: [c(9)], C: [c(12)] })
     expect(s.result).toEqual({ scores: { A: 4, B: 9, C: 12 }, finish: 1, lastTrickLeaderId: 'A' })
   })
 
@@ -301,10 +450,10 @@ describe('a round', () => {
     s = run(s, [
       ['A', { type: 'play', cards: [c(5)] }],
       ['B', { type: 'play', cards: [c(6), c(6, 1)] }],
-      ['C', { type: 'play', cards: [c(2), c(14)] }],
-      ['A', { type: 'play', cards: [c(8)] }],
     ])
+    // C must play both cards and A their last one, so the engine plays them.
     expect(s.phase).toBe('over')
+    expect(s.tricks[0]!.plays).toEqual({ A: [c(5), c(8)], B: [c(6), c(6, 1)], C: [c(2), c(14)] })
     expect(s.result).toEqual({ scores: { A: 13, B: 12, C: 16 }, finish: 2, lastTrickLeaderId: 'A' })
     expect(s.tricksWon.A).toBe(1)
   })

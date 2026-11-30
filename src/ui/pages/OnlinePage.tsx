@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
-import { useStore } from '../../data/store'
+import { signIn, useStore } from '../../data/store'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { MAX_NAME } from '../components/SeatingEditor'
-import { saveName, savedName } from '../online/useLobby'
+import { EmojiPicker } from '../online/EmojiPicker'
+import { saveEmoji, savedEmoji, saveName, savedName } from '../online/useLobby'
 
 /** A one-line text field. In a row it shares the width; alone it is as wide as a short name needs. */
 const field = 'h-11 min-w-0 rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent'
@@ -17,8 +18,12 @@ export function OnlinePage() {
   const t = useT()
   const navigate = useNavigate()
   const user = useStore((s) => s.user)
+  // Until sign-in has settled, the create button waits instead of asking a signed-in player to sign in.
+  const loading = useStore((s) => s.loading)
+  const guest = !loading && !user
   const settings = useStore((s) => s.settings)
   const [name, setName] = useState(() => savedName() || (user?.name.split(' ')[0] ?? '').slice(0, MAX_NAME))
+  const [emoji, setEmoji] = useState(savedEmoji)
   const [code, setCode] = useState('')
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -38,14 +43,26 @@ export function OnlinePage() {
     setWorking(true)
     setFailed(false)
     saveName(trimmed)
+    saveEmoji(emoji)
     try {
       const online = await import('../../data/online')
-      const id = await online.createLobby(trimmed, settings.defaultConfig)
-      navigate(`/lobby/${id}`)
+      const result = await online.createLobby(trimmed, emoji, settings.defaultConfig)
+      if (!result.ok || !result.code) throw new Error(result.ok ? 'No code' : result.problem)
+      navigate(`/lobby/${result.code}`)
     } catch {
       setFailed(true)
       setWorking(false)
     }
+  }
+
+  async function signInToCreate() {
+    setWorking(true)
+    try {
+      await signIn()
+    } catch {
+      // The sign-in popup was closed.
+    }
+    setWorking(false)
   }
 
   function join(e: FormEvent) {
@@ -70,6 +87,9 @@ export function OnlinePage() {
         autoComplete="nickname"
         className={`${field} mt-2 block w-full max-w-xs`}
       />
+
+      <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
+      <EmojiPicker value={emoji} onChange={setEmoji} />
 
       <form onSubmit={join} className="mt-8">
         <label className="block font-semibold" htmlFor="online-code">
@@ -99,9 +119,18 @@ export function OnlinePage() {
       )}
 
       <BottomBar>
-        <Button variant="primary" className="h-13 w-full text-lg" disabled={!trimmed || working} onClick={create}>
-          {working ? t.online.working : t.online.create}
-        </Button>
+        {guest ? (
+          <>
+            <p className="mb-2 text-sm text-muted">{t.online.signInToCreate}</p>
+            <Button variant="primary" className="h-13 w-full text-lg" disabled={working} onClick={signInToCreate}>
+              {t.account.signInGoogle}
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" className="h-13 w-full text-lg" disabled={!trimmed || working || loading} onClick={create}>
+            {working ? t.online.working : t.online.create}
+          </Button>
+        )}
       </BottomBar>
     </section>
   )

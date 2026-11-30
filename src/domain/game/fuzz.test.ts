@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { isWeakHand, sortCards, valueOf } from './cards'
 import type { Card } from './cards'
-import { apply, maxOpenTrade, newRound, publicView } from './engine'
+import { apply, maxOpenTrade, newRound } from './engine'
 import type { Action, GameState } from './engine'
-import { cardsToPlay, checkPlay } from './trick'
+import { cardsToPlay, checkPlay, legalPlays } from './trick'
 
 function seeded(seed: number): () => number {
   let x = seed
@@ -31,7 +31,7 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
   switch (s.phase) {
     case 'firstTrade':
       if (isWeakHand(hand) && random() < 0.3) return { type: 'throw' }
-      return id === s.leaderId ? { type: 'chooseTrade', count: Math.floor(random() * (s.cardsDealt + 1)) } : null
+      return id === s.leaderId ? { type: 'chooseTrade', cards: hand.slice(0, Math.floor(random() * (s.cardsDealt + 1))) } : null
     case 'firstDiscard':
       return s.discarding[id] ? null : { type: 'discard', cards: hand.slice(0, s.tradeCount!) }
     case 'openTrade': {
@@ -52,7 +52,10 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       const n = Math.max(1, cardsToPlay(trick, id))
       const legal = candidatePlays(hand, n).filter((cards) => checkPlay(trick, id, hand, cards) === null)
       // The lowest cards are always allowed, so a player can never be stuck.
-      expect(legal.length).toBeGreaterThan(0)
+      if (legal.length === 0) throw new Error(`${id} has no legal play`)
+      // Every play found is also one the hand can select, so the UI never hides a legal card.
+      const listed = legalPlays(trick, id, hand).map((p) => [...p].sort((a, b) => a - b).join())
+      for (const p of legal) if (!listed.includes([...p].sort((a, b) => a - b).join())) throw new Error('legalPlays missed a play')
       return { type: 'play', cards: pick(legal, random) }
     }
     case 'over':
@@ -65,24 +68,30 @@ function playRound(players: number, cards: number, seed: number): GameState {
   const seats = Array.from({ length: players }, (_, i) => `p${i}`)
   let s = newRound(seats, cards, random)
   for (let steps = 0; s.phase !== 'over'; steps++) {
-    expect(steps).toBeLessThan(5000)
+    if (steps >= 5000) throw new Error('the round does not end')
     const moves = seats.map((id) => [id, randomAction(s, id, random)] as const).filter(([, a]) => a !== null)
-    expect(moves.length, `nobody can act in ${s.phase}`).toBeGreaterThan(0)
+    if (moves.length === 0) throw new Error(`nobody can act in ${s.phase}`)
     const [id, action] = pick(moves, random)
     s = apply(s, id, action!, random)
 
-    // Every card is somewhere exactly once, and everyone holds the same number of cards between tricks.
+    // Every card of the deck is somewhere exactly once, and everyone holds the same number of cards between tricks.
     const inTrick = s.trick ? Object.values(s.trick.plays).flat() : []
-    const played = s.phase === 'over' ? [] : inTrick
+    const played = s.tricks.flatMap((t) => Object.values(t.plays).flat())
     const held = Object.values(s.hands).flat()
     const offered = s.phase === 'openTake' ? Object.values(s.open!.offered).flat() : []
-    const all = [...held, ...s.deck, ...s.discard, ...played, ...offered]
-    expect(new Set(all).size).toBe(all.length)
-    if (s.phase !== 'play' || s.trick?.required === 0) {
-      expect(new Set(seats.map((p) => s.hands[p]!.length)).size).toBe(1)
+    const all = [...held, ...s.deck, ...s.discard, ...played, ...inTrick, ...offered]
+    // Plain checks inside the loop: expect() on every step makes this test several times slower.
+    if (new Set(all).size !== 52 || all.length !== 52) throw new Error(`cards lost or duplicated in ${s.phase}`)
+    if (JSON.stringify(s.tricks.at(-1) ?? null) !== JSON.stringify(s.lastTrick)) throw new Error('lastTrick is not the last of tricks')
+    if ((s.phase !== 'play' || s.trick?.required === 0) && new Set(seats.map((p) => s.hands[p]!.length)).size !== 1) {
+      throw new Error('hands of different sizes between tricks')
     }
-    for (const p of seats) for (const c of s.known[p]!) expect(s.hands[p]).toContain(c)
-    publicView(s)
+    for (const p of seats) for (const c of s.fresh[p]!) if (!s.hands[p]!.includes(c)) throw new Error('a fresh card is not in the hand')
+    // A player is only asked to play when they have a choice; forced plays are made by the engine.
+    if (s.phase === 'play') {
+      const turn = s.trick!.turnId!
+      if (s.hands[turn]!.length <= cardsToPlay(s.trick!, turn)) throw new Error('asked to play without a choice')
+    }
   }
   return s
 }
@@ -95,6 +104,9 @@ describe('random rounds', () => {
         for (let seed = 1; seed <= 12; seed++) {
           const s = playRound(players, cards, seed * 97 + players)
           const { scores, finish } = s.result!
+          // Each finished trick was won by someone, and the last one sets the finish.
+          expect(s.tricks).toHaveLength(Object.values(s.tricksWon).reduce((a, b) => a + b, 0))
+          expect(s.tricks.at(-1)!.required).toBe(finish)
           expect(Object.keys(scores)).toHaveLength(players)
           for (const v of Object.values(scores)) {
             expect(v).toBeGreaterThanOrEqual(2 * finish)
@@ -105,5 +117,6 @@ describe('random rounds', () => {
       }
     }
     expect(runs).toBeGreaterThan(300)
-  })
+    // Several hundred rounds take a few seconds, more on a slow CI machine.
+  }, 60_000)
 })

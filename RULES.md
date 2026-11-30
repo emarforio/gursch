@@ -20,14 +20,14 @@ Gursch (also Gurch, Gurka) is a short trick-based card game. One round is a sing
 
 ### Small deals
 
-- **1 card each:** the card is dealt face down and no trade is allowed. To decide the leader, everyone is then dealt one extra card face up. The highest extra card makes its holder the leader, with ties broken as usual. The extra cards are discarded and only the face-down card is kept.
+- **1 card each:** the card is dealt face down and no trade is allowed. To decide who starts, everyone is then dealt one extra card face up. The highest extra card decides it, with ties broken as usual. The extra cards are discarded and only the face-down card is kept.
 - **2 cards each:** dealt as normal (last card face up), but the first trade is skipped. An open trade can still be made.
 
-## The leader
+## Who starts
 
-The player with the highest face-up card is the **leader** for the round. The leader decides the first trade and plays first.
+The player with the highest face-up card **starts** the round: they decide the first trade and play first.
 
-If two or more players tie for the highest face-up card, each of them is dealt one extra card and the highest extra card decides the leader. The extra cards are not part of the game and go straight to the discard pile.
+If two or more players tie for the highest face-up card, each of them is dealt one extra card and the highest extra card decides who starts. The extra cards are not part of the game and go straight to the discard pile.
 
 ## Trading
 
@@ -35,15 +35,15 @@ If two or more players tie for the highest face-up card, each of them is dealt o
 
 ### Throwing a weak hand (before the first trade)
 
-A player whose hand contains only cards of value 2–10 may throw away the whole hand and get a new one. They must call it and show the hand to the others **before** the leader has announced how many cards to trade. They get their new cards straight away and still have to take part in the first trade afterwards.
+A player whose hand contains only cards of value 2–10 may throw away the whole hand and get a new one. They must call it and show the hand to the others **before** the player who starts has announced how many cards to trade. They get their new cards straight away and still have to take part in the first trade afterwards.
 
 ### First trade (forced)
 
 1. Everyone looks at their cards.
-2. The leader decides how many cards are traded: none, all, or anything in between.
+2. The player who starts decides how many cards are traded: none, all, or anything in between.
 3. **Everyone must trade exactly that many cards**, whether they want to or not.
 4. Everyone first discards that many cards into the discard pile.
-5. New cards are then dealt one player at a time, starting with the leader and going clockwise.
+5. New cards are then dealt one player at a time, starting with the player who starts and going clockwise.
 6. If the fresh cards run out, the discard pile is shuffled and used.
 
 ### Open trade (optional)
@@ -56,7 +56,7 @@ After the first trade, any player may suggest an open trade of any number of car
 
 ## Playing tricks
 
-The leader starts the first trick. Play goes clockwise and each trick is exactly one lap.
+The player who starts the round plays first in the first trick. Play goes clockwise and each trick is exactly one lap.
 
 ### Following a single card
 
@@ -96,6 +96,17 @@ A player who failed to beat the bar earlier in the same trick has lost that tric
 4. A plays a 10, raising the bar again.
 5. B must play a second card but cannot win the trick whatever they play, so B plays a 4.
 
+**Example 3** — raising on a top-up:
+
+1. A plays a single 8.
+2. B plays an 8.
+3. C plays two 10s.
+4. A is one card short, but plays two queens instead. That raises the bar to a queen and the trick to three cards each.
+5. B must now play two more cards against the queens.
+6. C must play one more card against a queen, or against B's cards if B raised the bar.
+
+Only a player who is still in the trick may raise like this. Had B played their lowest card at step 2 instead of matching the 8, B would be out and could only add the one card they are short.
+
 ## Ending the round
 
 The round ends with the last trick.
@@ -103,7 +114,7 @@ The round ends with the last trick.
 - **Score:** each player's score is the value of the card they played in the last trick (2–14).
 - **Winner:** the lowest score. **Loser:** the highest score. There is always exactly one winner and one loser.
 - **Ties:** if several players share the lowest or the highest score, the one sitting closest to the player who led the last trick (the winner of the trick before) comes out better. Among tied low scores the closest one wins. Among tied high scores the one furthest away loses.
-- **Closeness is counted clockwise only**, starting from the player who led the last trick, who is the closest of all. It is not the shortest way around the table: the player sitting just to the leader's right is the furthest away, not the second closest.
+- **Closeness is counted clockwise only**, starting from the player who started the last trick, who is the closest of all. It is not the shortest way around the table: the player sitting just to their right is the furthest away, not the second closest.
 
 ### Doffel, troffel and foffel finishes
 
@@ -115,7 +126,7 @@ The same goes for a troffel when everyone has three cards left (scores 6–42) a
 
 ## Between rounds
 
-The scores are noted, the deck is shuffled, and a new round is dealt according to the dealing rule. A new leader is decided by the face-up cards.
+The scores are noted, the deck is shuffled, and a new round is dealt according to the dealing rule. The face-up cards decide who starts the new round.
 
 ## Money
 
@@ -129,13 +140,20 @@ where `max_score` is the loser's score and `min_score` is the winner's score. So
 
 ## Playing online
 
-The app can deal and run the game when everyone plays on their own phone. One player creates a lobby and sends the link; the others open it and join. That player's phone deals the cards, so it has to stay on the game. Scores and money are kept automatically.
+The app can deal and run the game when everyone plays on their own phone. One player creates a lobby and sends the link; the others open it and join. Creating a lobby needs a Google sign-in, but anyone can join without an account. The cards are dealt by the app's server, so nobody's phone, not even the creator's, knows the other hands or the deck. Scores and money are kept automatically.
+
+Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and your phone pings when it is your turn (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
+
+The cards everyone plays stay on the table in front of them. Tap a player to see everything they have played this round.
 
 Where these rules leave something open, the app plays it like this:
 
-- **Throwing a weak hand** is possible only while the leader is choosing the first trade. So it cannot be done in rounds of one or two cards. The new hand has no face-up card.
+- **Throwing a weak hand** is possible only while the player who starts is choosing the first trade. So it cannot be done in rounds of one or two cards. The new hand has no face-up card.
 - **Open trades** can be suggested by anyone, one at a time and as often as you like, until everyone has pressed "Ready to play". An open trade can be at most as many cards as you hold.
-- **Cards everyone has seen** stay shown next to the player's name while they are still in the hand: the face-up card of the deal and cards taken in an open trade.
-- **More cards than the trick requires** may only be played as a set that matches or beats the bar.
-- **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, lead the trick but do not raise the bar.
+- **The face-up card of the deal** is shown next to the player's name only until the first trade has been chosen (with two cards each, until play starts). After that you have to remember it.
+- **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards from each player.
+- **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
+- **At the end of a round** the winner gets a crown and the loser a sad face.
+- **With one card each**, everyone looks at their card and presses "Ready to play". Then all the cards are shown at once.
+- **When you have no choice**, for example with your last card, the app plays your cards for you.
