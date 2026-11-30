@@ -377,7 +377,7 @@ When hosting on a domain other than the Firebase ones, add it under Authenticati
 
 The Firebase Emulator Suite runs Auth and Firestore on the device, so signed-in features can be developed without the real project. It needs Java 21 or newer.
 
-0. Run `npm ci --prefix functions` once. `npm run typecheck` also checks `functions/`.
+0. With Nix, `nix develop` gives a shell with Node 22 and Java 21 (`flake.nix`); the Firebase CLI is the project's own from `node_modules/.bin`. Run `npm ci` and `npm ci --prefix functions` once. `npm run typecheck` also checks `functions/`.
 1. `npm run emulators` builds the function and starts Auth (9099), Firestore (8180), Functions (5001) and the emulator UI at http://localhost:4000. It uses the project id `demo-gursch`. Ids starting with `demo-` never reach a real project, and no `firebase login` is needed. Data is saved to `.emulator-data/` (gitignored) on exit and loaded on the next start.
 2. `npm run functions:watch` in another terminal rebuilds the function on every change, and the emulator reloads it.
 3. `npm run dev:emulator` starts Vite in the `emulator` mode. `.env.emulator` overrides `.env` with the demo project and sets `VITE_USE_EMULATORS=true`, which makes `src/data/firebase.ts` and `src/data/online.ts` connect to the emulators.
