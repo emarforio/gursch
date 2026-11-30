@@ -40,6 +40,38 @@ const paths = {
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  // Two arrows passing each other: trading cards.
+  trade: (
+    <>
+      <path d="M7 3L3 7l4 4" />
+      <path d="M3 7h14" />
+      <path d="M17 13l4 4-4 4" />
+      <path d="M21 17H7" />
+    </>
+  ),
+  // Arrows going round: new cards, a new round.
+  redeal: (
+    <>
+      <path d="M4 12a8 8 0 0 1 14-5.3L20 9" />
+      <path d="M20 4v5h-5" />
+      <path d="M20 12a8 8 0 0 1-14 5.3L4 15" />
+      <path d="M4 20v-5h5" />
+    </>
+  ),
+  // A playing card with another behind it.
+  card: (
+    <>
+      <rect x="9" y="3" width="11" height="16" rx="2" />
+      <path d="M6 6.5l-1.8.5a1.5 1.5 0 0 0-1 1.8l3.2 11.9a1.5 1.5 0 0 0 1.8 1.1l6-1.6" />
+    </>
+  ),
+  // A finish flag: ending the game.
+  flag: (
+    <>
+      <path d="M5 21V4" />
+      <path d="M5 4h12l-2.5 4.5L17 13H5" />
+    </>
+  ),
   signIn: (
     <>
       <circle cx="12" cy="8" r="4" />

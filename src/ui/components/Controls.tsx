@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { Button } from './Button'
+import { Icon } from './Icon'
+import type { IconName } from './Icon'
 
 export function Stepper(props: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
   const { value, min, max, onChange, label } = props
@@ -52,7 +54,7 @@ export function Segmented<T extends string | number>(props: {
 }
 
 /** Asks for a second tap before running a destructive action. */
-export function ConfirmButton(props: { label: string; onConfirm: () => void; danger?: boolean }) {
+export function ConfirmButton(props: { label: string; onConfirm: () => void; danger?: boolean; icon?: IconName }) {
   const t = useT()
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -64,12 +66,13 @@ export function ConfirmButton(props: { label: string; onConfirm: () => void; dan
     <Button
       size="sm"
       variant={armed || props.danger ? 'danger' : 'plain'}
-      className={armed ? 'bg-sunken' : ''}
+      className={`${props.icon ? 'flex items-center gap-1.5' : ''} ${armed ? 'bg-sunken' : ''}`}
       onClick={() => {
         if (armed) props.onConfirm()
         setArmed(!armed)
       }}
     >
+      {props.icon && <Icon name={props.icon} size={16} />}
       {armed ? t.common.tapAgain : props.label}
     </Button>
   )

@@ -78,7 +78,9 @@ export function Table(props: Props) {
   let actions: ReactNode = null
   let problem: string | null = props.failed ? failureText(t, props.failed) : props.problem ? t.play.problems[props.problem] : null
   const chosen = me !== null && game.chosen.includes(me)
-  const big = 'h-13 w-full text-lg'
+  // Buttons carry an icon before the label.
+  const withIcon = 'flex items-center justify-center gap-2'
+  const big = `${withIcon} h-13 w-full text-lg`
 
   switch (game.phase) {
     case 'firstTrade': {
@@ -90,13 +92,15 @@ export function Table(props: Props) {
         <>
           {leads && (
             <Button variant="primary" className={big} disabled={busy} onClick={() => submit({ type: 'chooseTrade', cards: selected })}>
+              <Icon name={selected.length === 0 ? 'check' : 'trade'} />
               {selected.length === 0 ? t.play.keepAll : t.play.trade(selected.length)}
             </Button>
           )}
           {hand && isWeakHand(hand) && (
             <div className="mt-3">
               <p className="mb-2 text-sm text-muted">{t.play.throwNote}</p>
-              <Button className="w-full" disabled={busy} onClick={() => submit({ type: 'throw' })}>
+              <Button className={`${withIcon} w-full`} disabled={busy} onClick={() => submit({ type: 'throw' })}>
+                <Icon name="redeal" size={18} />
                 {t.play.throwHand}
               </Button>
             </div>
@@ -113,6 +117,7 @@ export function Table(props: Props) {
         pickHand = !chosen
         actions = (
           <Button variant="primary" className={big} disabled={busy || chosen || selected.length !== n} onClick={() => submit({ type: 'discard', cards: selected })}>
+            <Icon name="trade" />
             {t.play.trade(n)}
           </Button>
         )
@@ -143,11 +148,13 @@ export function Table(props: Props) {
         ) : (
           <div className="flex flex-col gap-2">
             <Button variant="primary" className={big} disabled={busy || ready} onClick={() => submit({ type: 'ready' })}>
+              <Icon name="check" />
               {t.play.ready}
             </Button>
             {/* A single card cannot be traded, so that round has no open trade at all. */}
             {!single && (
-              <Button className="w-full" disabled={busy || max === 0} onClick={() => setSuggesting(true)}>
+              <Button className={`${withIcon} w-full`} disabled={busy || max === 0} onClick={() => setSuggesting(true)}>
+                <Icon name="trade" size={18} />
                 {t.play.suggestOpen}
               </Button>
             )}
@@ -166,10 +173,12 @@ export function Table(props: Props) {
       if (me) {
         actions = (
           <div className="grid grid-cols-2 gap-2">
-            <Button disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: false })}>
+            <Button className={withIcon} disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: false })}>
+              <Icon name="close" size={18} />
               {t.play.refuse}
             </Button>
-            <Button variant="primary" disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: true })}>
+            <Button variant="primary" className={withIcon} disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: true })}>
+              <Icon name="check" size={18} />
               {t.play.agree}
             </Button>
           </div>
@@ -186,6 +195,7 @@ export function Table(props: Props) {
         if (!chosen && !same) problem ??= t.play.pickSame
         actions = (
           <Button variant="primary" className={big} disabled={busy || chosen || !same} onClick={() => submit({ type: 'take', take: taking, discard: selected })}>
+            <Icon name={taking.length === 0 ? 'check' : 'trade'} />
             {taking.length === 0 ? t.play.takeNone : t.play.takeAndDiscard(taking.length)}
           </Button>
         )
@@ -209,6 +219,7 @@ export function Table(props: Props) {
         const label = !mine ? t.play.notYourTurn : allowed || selected.length === 0 ? t.play.playCards(selected.length) : t.play.pickMore
         actions = (
           <Button variant="primary" className={big} disabled={busy || !allowed} onClick={() => submit({ type: 'play', cards: selected })}>
+            <Icon name="card" />
             {label}
           </Button>
         )
@@ -221,6 +232,7 @@ export function Table(props: Props) {
       // Anyone at the table can deal the next round; if several press it, it is dealt once.
       actions = me ? (
         <Button variant="primary" className={big} disabled={busy || !recorded} onClick={props.nextRound}>
+          <Icon name="redeal" />
           {t.play.playAnother}
         </Button>
       ) : (
@@ -279,7 +291,7 @@ export function Table(props: Props) {
       )}
       {isHost && (
         <div className="mt-6 flex justify-end">
-          <ConfirmButton label={t.play.endGame} onConfirm={props.endGame} />
+          <ConfirmButton label={t.play.endGame} icon="flag" onConfirm={props.endGame} />
         </div>
       )}
 
