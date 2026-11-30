@@ -264,6 +264,7 @@ export const en = {
     hostNote: 'Create a lobby and send the link to the others. Needs a Google account.',
     joinGame: 'Join a game',
     joinNote: 'Enter the code you were sent. No account needed.',
+    returnToGame: 'Return to your game',
     code: 'Lobby code',
     signInToCreate: 'Sign in with Google to host a game. The others can join without an account.',
     join: 'Join',

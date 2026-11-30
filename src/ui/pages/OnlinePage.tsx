@@ -9,7 +9,7 @@ import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { EmojiPicker } from '../online/EmojiPicker'
-import { saveEmoji, savedEmoji, saveName, savedName } from '../online/useLobby'
+import { saveEmoji, savedEmoji, savedGame, saveName, savedName } from '../online/useLobby'
 
 /** A one-line text field. In a row it shares the width; alone it is as wide as a short name needs. */
 const field = 'h-11 min-w-0 rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent'
@@ -98,10 +98,24 @@ export function OnlinePage() {
   )
 
   if (!mode) {
+    const game = savedGame()
     return (
       <section className="flex flex-1 flex-col">
         {header}
         <div className="mt-6 grid gap-3">
+          {game && (
+            <button
+              type="button"
+              onClick={() => navigate(`/lobby/${game}`)}
+              className="flex items-center gap-4 rounded-xl bg-accent p-4 text-left text-accent-text hover:opacity-90 focus-visible:ring-2 focus-visible:ring-text focus-visible:outline-none"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{t.online.returnToGame}</span>
+                <span className="mt-0.5 block text-sm opacity-85">{t.lobby.title(game)}</span>
+              </span>
+              <Icon name="arrow" />
+            </button>
+          )}
           {(['host', 'join'] as const).map((m) => (
             <button
               key={m}
