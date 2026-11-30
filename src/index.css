@@ -191,3 +191,54 @@ button {
   margin: 0.75rem 0;
   overflow-x: auto;
 }
+
+/* The marker that moves to the player whose turn it is. It bounces gently while it is your own turn. */
+@keyframes turn-bounce {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+}
+
+.turn-marker {
+  transform: translate(-50%, -50%);
+  transition:
+    left 450ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    top 450ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    width 300ms ease-out,
+    height 300ms ease-out;
+}
+
+.turn-marker[data-mine='true'] {
+  animation: turn-bounce 900ms ease-in-out infinite;
+}
+
+/* The bottom bar's prompt when it is your turn. */
+@keyframes your-turn {
+  0% {
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.your-turn {
+  animation: your-turn 350ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-marker {
+    transition: none;
+  }
+  .turn-marker[data-mine='true'],
+  .your-turn {
+    animation: none;
+  }
+}

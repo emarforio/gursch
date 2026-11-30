@@ -2,6 +2,22 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        "src",
+        "tsconfig.json",
+        ".gitignore",
+        "*.log"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run build"
+      ]
+    }
+  ],
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -42,6 +58,9 @@
     },
     "firestore": {
       "port": 8180
+    },
+    "functions": {
+      "port": 5001
     },
     "ui": {
       "enabled": true,

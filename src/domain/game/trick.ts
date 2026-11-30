@@ -14,7 +14,11 @@ export type Trick = {
   required: number
   /** The value to match or beat. 0 before the first play. */
   bar: number
-  /** Who would win the trick if it ended now: the last player to match or beat the bar. */
+  /**
+   * Who would win the trick if it ended now: the last player to match or beat
+   * the bar with a single card, a set, or a top-up. Different cards that beat
+   * the bar do not take the lead.
+   */
   holderId: string
   /** Players who failed to match or beat the bar. They cannot win this trick. */
   out: string[]
@@ -22,7 +26,10 @@ export type Trick = {
   turnId: string | null
 }
 
-export type PlayProblem = 'notYourTurn' | 'notInHand' | 'notASet' | 'wrongCount' | 'tooFew' | 'tooMany' | 'setTooLow' | 'between'
+export type PlayProblem = 'notYourTurn' | 'notInHand' | 'notASet' | 'wrongCount' | 'tooFew' | 'tooMany' | 'setTooLow' | 'between' | 'outCannotRaise' | 'overFoffel'
+
+/** No trick needs more than four cards from each player: a foffel is the largest finish. */
+export const MAX_TRICK_CARDS = 4
 
 export function startTrick(seats: string[], starterId: string): Trick {
   return {
@@ -50,7 +57,7 @@ function lowestRuleHolds(hand: readonly Card[], cards: readonly Card[], bar: num
   return Math.max(...low.map(valueOf)) <= Math.min(...kept.map(valueOf))
 }
 
-/** How many cards this player has to play now. For a regular turn more is allowed with a set. */
+/** How many cards this player has to play now. More is allowed with a set, by a player still in the trick. */
 export function cardsToPlay(trick: Trick, playerId: string): number {
   if (trick.required === 0) return 1
   return trick.required - (trick.plays[playerId]?.length ?? 0)
@@ -67,13 +74,15 @@ export function checkPlay(trick: Trick, playerId: string, hand: readonly Card[],
   const played = trick.plays[playerId]?.length ?? 0
   const short = trick.required - played
 
-  if (played === 0 && cards.length > short) {
+  if (cards.length > short) {
     // A larger set raises the number of cards for everyone, but only if it matches or beats the bar.
+    // That goes for a first play and for a top-up, but a player already out of the trick cannot raise.
+    if (played > 0 && trick.out.includes(playerId)) return 'outCannotRaise'
     if (!sameValue(cards)) return 'notASet'
+    if (played + cards.length > MAX_TRICK_CARDS) return 'overFoffel'
     return valueOf(cards[0]!) >= trick.bar ? null : 'setTooLow'
   }
   if (cards.length < short) return 'tooFew'
-  if (cards.length > short) return 'tooMany'
   return lowestRuleHolds(hand, cards, trick.bar) ? null : 'between'
 }
 
@@ -91,14 +100,18 @@ export function applyPlay(trick: Trick, seats: string[], playerId: string, cards
   } else if (played.length === 0) {
     if (!beats) {
       next.out.push(playerId)
-    } else {
-      // Only a set raises the bar. Matching it with mixed cards still takes the lead, as the last to match.
-      if (sameValue(cards)) {
-        next.bar = values[0]!
-        next.required = Math.max(trick.required, cards.length)
-      }
+    } else if (sameValue(cards)) {
+      // Only a set (or a single card) raises the bar and takes the lead. Different cards that
+      // all match or beat it keep the player in the trick, but the lead stays where it was.
+      next.bar = values[0]!
+      next.required = Math.max(trick.required, cards.length)
       next.holderId = playerId
     }
+  } else if (!trick.out.includes(playerId) && cards.length > trick.required - played.length) {
+    // Raising on a top-up with a set: everyone now needs as many cards as this player has put in.
+    next.bar = values[0]!
+    next.required = played.length + cards.length
+    next.holderId = playerId
   } else if (!trick.out.includes(playerId)) {
     // Topping up: each card only has to match or beat one card of the set on the table.
     if (beats) {
@@ -122,4 +135,53 @@ function nextTurn(trick: Trick, seats: string[], fromId: string): string | null 
     if ((trick.plays[id]?.length ?? 0) < trick.required) return id
   }
   return null
+}
+
+/** Every combination of `k` cards from `cards`. */
+function combinations(cards: readonly Card[], k: number): Card[][] {
+  if (k === 0) return [[]]
+  if (k > cards.length) return []
+  const out: Card[][] = []
+  const pick = (from: number, chosen: Card[]) => {
+    if (chosen.length === k) return void out.push([...chosen])
+    for (let i = from; i <= cards.length - (k - chosen.length); i++) {
+      chosen.push(cards[i]!)
+      pick(i + 1, chosen)
+      chosen.pop()
+    }
+  }
+  pick(0, [])
+  return out
+}
+
+/** Every play the rules allow this player right now. Empty when it is not their turn. */
+export function legalPlays(trick: Trick, playerId: string, hand: readonly Card[]): Card[][] {
+  if (trick.turnId !== playerId || hand.length === 0) return []
+  const candidates: Card[][] = []
+  const short = cardsToPlay(trick, playerId)
+  const played = trick.plays[playerId]?.length ?? 0
+  // Exactly the cards needed, in any combination. Starting a trick, that is one card.
+  candidates.push(...combinations(hand, Math.min(short, hand.length)))
+  // Sets larger than needed raise the count: when starting a trick, on a first play, or on a top-up while still in the trick.
+  if (trick.required === 0 || played === 0 || !trick.out.includes(playerId)) {
+    const byValue = new Map<number, Card[]>()
+    for (const c of hand) byValue.set(valueOf(c), [...(byValue.get(valueOf(c)) ?? []), c])
+    for (const same of byValue.values()) {
+      for (let k = short + 1; k <= same.length; k++) candidates.push(...combinations(same, k))
+    }
+  }
+  return candidates.filter((cards) => checkPlay(trick, playerId, hand, cards) === null)
+}
+
+/**
+ * The cards that can be added to `selected` so that it is still part of a
+ * play the rules allow. Cards already selected are not included.
+ */
+export function selectable(trick: Trick, playerId: string, hand: readonly Card[], selected: readonly Card[]): Set<Card> {
+  const out = new Set<Card>()
+  for (const play of legalPlays(trick, playerId, hand)) {
+    if (!selected.every((c) => play.includes(c))) continue
+    for (const c of play) if (!selected.includes(c)) out.add(c)
+  }
+  return out
 }

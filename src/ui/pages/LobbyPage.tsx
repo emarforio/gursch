@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
-import type { Lobby, Member } from '../../data/online'
+import type { Lobby, Member } from '../../domain/game/lobby'
 import { useStore } from '../../data/store'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
@@ -11,8 +11,9 @@ import { ScoreTable } from '../components/ScoreTable'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { SettleUp } from '../components/SettleUp'
 import { fmtDate } from '../format'
+import { EmojiPicker } from '../online/EmojiPicker'
 import { Table } from '../online/Table'
-import { MAX_ONLINE, saveName, savedName, useLobby } from '../online/useLobby'
+import { MAX_ONLINE, saveEmoji, savedEmoji, saveName, savedName, useLobby } from '../online/useLobby'
 
 export function LobbyPage() {
   const { id = '' } = useParams()
@@ -31,16 +32,7 @@ export function LobbyPage() {
 function LobbyView({ code }: { code: string }) {
   const t = useT()
   const L = useLobby(code)
-  const { lobby, members, uid, host } = L
-
-  // The host keeps the seating in step with who has joined: newcomers sit last, leavers are dropped.
-  useEffect(() => {
-    if (!host || !lobby || lobby.status !== 'open') return
-    const ids = members.map((m) => m.uid)
-    const kept = lobby.seats.filter((id) => ids.includes(id) || id === lobby.hostUid)
-    const seats = [...kept, ...ids.filter((id) => !kept.includes(id))].slice(0, MAX_ONLINE)
-    if (seats.join() !== lobby.seats.join()) void host.update({ seats })
-  }, [host, lobby, members])
+  const { lobby, uid } = L
 
   if (L.load.status === 'loading') {
     return (
@@ -59,13 +51,14 @@ function LobbyView({ code }: { code: string }) {
     )
   }
 
-  const names = new Map<string, string>(members.map((m) => [m.uid, m.name]))
-  for (const p of lobby.session?.players ?? []) names.set(p.id, p.name)
+  const names = new Map<string, string>(Object.entries(lobby.members).map(([id, m]) => [id, m.name]))
+  for (const p of lobby.session?.players ?? []) if (!names.has(p.id)) names.set(p.id, p.name)
   const nameOf = (id: string) => names.get(id) ?? '?'
-  const me = uid ? members.find((m) => m.uid === uid) : undefined
+  const emojiOf = (id: string) => lobby.members[id]?.emoji ?? ''
+  const me = uid ? lobby.members[uid] : undefined
 
   if (lobby.status === 'open') {
-    return me ? <WaitingRoom lobby={lobby} members={members} me={me} L={L} /> : <JoinForm lobby={lobby} code={code} />
+    return me && uid ? <WaitingRoom lobby={lobby} me={me} myId={uid} L={L} /> : <JoinForm lobby={lobby} code={code} L={L} />
   }
 
   if (lobby.status === 'playing' && lobby.game) {
@@ -80,12 +73,14 @@ function LobbyView({ code }: { code: string }) {
           hand={seated ? (L.hand?.cards ?? null) : null}
           isHost={L.isHost}
           busy={L.busy}
+          fresh={seated ? (L.hand?.fresh ?? []) : []}
           problem={L.problem}
           failed={L.failed}
           nameOf={nameOf}
+          emojiOf={emojiOf}
           submit={(a) => void L.submit(a)}
-          nextRound={() => void host?.nextRound()}
-          endGame={() => void host?.end()}
+          nextRound={() => void L.request({ op: 'next', round: lobby.round })}
+          endGame={() => void L.request({ op: 'end' })}
         />
       </>
     )
@@ -111,26 +106,22 @@ function LobbyView({ code }: { code: string }) {
 /** A one-line text field. In a row it shares the width; alone it is as wide as a short name needs. */
 const field = 'h-11 min-w-0 rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent'
 
-function JoinForm({ lobby, code }: { lobby: Lobby; code: string }) {
+type Lobbied = ReturnType<typeof useLobby>
+
+function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }) {
   const t = useT()
   const user = useStore((s) => s.user)
   const [name, setName] = useState(() => savedName() || (user?.name.split(' ')[0] ?? '').slice(0, MAX_NAME))
-  const [working, setWorking] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [emoji, setEmoji] = useState(savedEmoji)
   const trimmed = name.trim()
   const full = lobby.seats.length >= MAX_ONLINE
+  const taken = Object.values(lobby.members).map((m) => m.emoji)
 
   async function join() {
     if (!trimmed) return
-    setWorking(true)
-    setFailed(false)
     saveName(trimmed)
-    try {
-      await (await import('../../data/online')).joinLobby(code, trimmed)
-    } catch {
-      setFailed(true)
-    }
-    setWorking(false)
+    saveEmoji(emoji)
+    await L.request({ op: 'join', name: trimmed, emoji })
   }
 
   return (
@@ -148,51 +139,70 @@ function JoinForm({ lobby, code }: { lobby: Lobby; code: string }) {
         autoComplete="nickname"
         className={`${field} mt-2 block w-full max-w-xs`}
       />
+      <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
+      <EmojiPicker value={emoji} onChange={setEmoji} taken={taken} />
       {full && <p className="mt-4 text-muted">{t.lobby.full(MAX_ONLINE)}</p>}
-      {failed && (
+      {(L.failed || L.problem) && (
         <p className="mt-4 text-bad" role="alert">
-          {t.online.failed}
+          {L.problem ? t.play.problems[L.problem] : t.online.failed}
         </p>
       )}
       <BottomBar>
-        <Button variant="primary" className="h-13 w-full text-lg" disabled={!trimmed || working || full} onClick={join}>
-          {working ? t.online.working : t.lobby.join}
+        <Button variant="primary" className="h-13 w-full text-lg" disabled={!trimmed || L.busy || full} onClick={join}>
+          {L.busy ? t.online.working : t.lobby.join}
         </Button>
       </BottomBar>
     </section>
   )
 }
 
-type WaitingProps = { lobby: Lobby; members: Member[]; me: Member; L: ReturnType<typeof useLobby> }
+type WaitingProps = { lobby: Lobby; me: Member; myId: string; L: Lobbied }
 
 /** Before the game: the invite link, who has joined in seating order, and the host's start button. */
-function WaitingRoom({ lobby, members, me, L }: WaitingProps) {
+function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
   const t = useT()
   const navigate = useNavigate()
   const settings = useStore((s) => s.settings)
   const repo = useStore((s) => s.repo)
-  const { host, isHost } = L
-  const byId = new Map(members.map((m) => [m.uid, m]))
-  const seats = lobby.seats.filter((id) => byId.has(id))
-  const watchers = members.filter((m) => !lobby.seats.includes(m.uid))
-  const hostName = byId.get(lobby.hostUid)?.name ?? '?'
+  const { isHost, busy } = L
+  const seats = lobby.seats.filter((id) => lobby.members[id])
+  const hostName = lobby.members[lobby.hostUid]?.name ?? '?'
+  const taken = Object.entries(lobby.members)
+    .filter(([id]) => id !== myId)
+    .map(([, m]) => m.emoji)
   const small = 'h-9 w-9 rounded-lg bg-sunken text-lg disabled:opacity-40'
+
+  // The host edits the settings here and they are sent once typing pauses, so a formula can be
+  // half written without the server refusing it.
+  const [draft, setDraft] = useState(lobby.config)
+  const unsent = isHost && isConfigValid(draft) && JSON.stringify(draft) !== JSON.stringify(lobby.config)
+  const sendQuietly = L.quietly
+  useEffect(() => {
+    if (!unsent) return
+    const timer = setTimeout(() => void sendQuietly({ op: 'config', config: draft }), 600)
+    return () => clearTimeout(timer)
+    // Only a change of the draft restarts the wait; the send function is new on every render.
+  }, [unsent, draft])
 
   function move(i: number, by: number) {
     const next = [...seats]
     ;[next[i], next[i + by]] = [next[i + by]!, next[i]!]
-    void host?.update({ seats: next })
+    void L.request({ op: 'seats', seats: next })
   }
 
   async function leave() {
-    await L.online?.removeMember(lobby.id, me.uid)
-    navigate('/online')
+    if (await L.request({ op: 'leave', uid: myId })) navigate('/online')
+  }
+
+  function changeEmoji(emoji: string) {
+    saveEmoji(emoji)
+    void L.request({ op: 'join', name: me.name, emoji })
   }
 
   async function start() {
-    if (!host) return
-    repo.saveSettings({ ...settings, defaultConfig: lobby.config })
-    await host.start(members, fmtDate(Date.now()))
+    if (unsent && !(await L.quietly({ op: 'config', config: draft }))) return
+    repo.saveSettings({ ...settings, defaultConfig: draft })
+    await L.request({ op: 'start', sessionName: fmtDate(Date.now()) })
   }
 
   return (
@@ -204,25 +214,28 @@ function WaitingRoom({ lobby, members, me, L }: WaitingProps) {
       <p className="mt-1 mb-3 text-sm text-muted">{t.lobby.seatingNote}</p>
       <ol className="divide-y divide-line rounded-xl bg-surface">
         {seats.map((id, i) => {
-          const m = byId.get(id)!
+          const m = lobby.members[id]!
           return (
             <li key={id} className="flex min-h-13 items-center gap-3 px-3 py-2">
               <span className="tabular w-4 text-sm text-muted">{i + 1}</span>
+              <span aria-hidden className="text-2xl leading-none">
+                {m.emoji}
+              </span>
               <span className="min-w-0 flex-1 truncate font-medium">
                 {m.name}
                 {id === lobby.hostUid && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.host}</span>}
-                {id === me.uid && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
+                {id === myId && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
               </span>
               {isHost && (
                 <>
-                  <button className={small} disabled={i === 0 || !host} onClick={() => move(i, -1)} aria-label={t.seating.moveUp(m.name)}>
+                  <button className={small} disabled={i === 0 || busy} onClick={() => move(i, -1)} aria-label={t.seating.moveUp(m.name)}>
                     ↑
                   </button>
-                  <button className={small} disabled={i === seats.length - 1 || !host} onClick={() => move(i, 1)} aria-label={t.seating.moveDown(m.name)}>
+                  <button className={small} disabled={i === seats.length - 1 || busy} onClick={() => move(i, 1)} aria-label={t.seating.moveDown(m.name)}>
                     ↓
                   </button>
                   {id !== lobby.hostUid && (
-                    <button className={small} onClick={() => void L.online?.removeMember(lobby.id, id)} aria-label={t.lobby.remove(m.name)}>
+                    <button className={small} disabled={busy} onClick={() => void L.request({ op: 'leave', uid: id })} aria-label={t.lobby.remove(m.name)}>
                       ×
                     </button>
                   )}
@@ -232,13 +245,22 @@ function WaitingRoom({ lobby, members, me, L }: WaitingProps) {
           )
         })}
       </ol>
-      {watchers.length > 0 && <p className="mt-2 text-sm text-muted">{t.lobby.full(MAX_ONLINE)}</p>}
+      {seats.length >= MAX_ONLINE && <p className="mt-2 text-sm text-muted">{t.lobby.full(MAX_ONLINE)}</p>}
+
+      <details className="mt-4 rounded-xl bg-surface">
+        <summary className="cursor-pointer px-3 py-3 font-semibold">
+          {t.lobby.yourAvatar} <span aria-hidden>{me.emoji}</span>
+        </summary>
+        <div className="border-t border-line px-3 py-4">
+          <EmojiPicker value={me.emoji} onChange={changeEmoji} taken={taken} />
+        </div>
+      </details>
 
       {isHost ? (
         <details className="mt-6 rounded-xl bg-surface">
           <summary className="cursor-pointer px-3 py-3 font-semibold">{t.common.dealAndMoney}</summary>
           <div className="border-t border-line px-3 py-4">
-            <ConfigEditor config={lobby.config} onChange={(config) => void host?.update({ config })} playerCount={seats.length} showStartCards />
+            <ConfigEditor config={draft} onChange={setDraft} playerCount={seats.length} showStartCards />
           </div>
         </details>
       ) : (
@@ -248,19 +270,23 @@ function WaitingRoom({ lobby, members, me, L }: WaitingProps) {
       )}
 
       {!isHost && (
-        <Button variant="quiet" className="mt-4 self-start px-0" onClick={leave}>
+        <Button variant="quiet" className="mt-4 self-start px-0" disabled={busy} onClick={leave}>
           {t.lobby.leave}
         </Button>
       )}
 
       <BottomBar>
+        {(L.failed || L.problem) && (
+          <p className="mb-2 text-sm text-bad" role="alert">
+            {L.problem ? t.play.problems[L.problem] : t.online.failed}
+          </p>
+        )}
         {isHost ? (
           <>
-            <p className="mb-2 text-sm text-muted">{t.lobby.hostNote}</p>
             <Button
               variant="primary"
               className="h-13 w-full text-lg"
-              disabled={!host || seats.length < 2 || !isConfigValid(lobby.config)}
+              disabled={busy || seats.length < 2 || !isConfigValid(draft)}
               onClick={start}
             >
               {seats.length < 2 ? t.lobby.needTwo : t.lobby.start(seats.length)}

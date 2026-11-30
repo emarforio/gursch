@@ -1,10 +1,37 @@
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 /**
  * Holds a page's main action at the bottom of the screen, within reach of a
  * thumb. It stays in view while the page scrolls. The page's <section> must be
  * `flex flex-1 flex-col` so the bar is pushed down when the page is short.
+ *
+ * While there is more of the page underneath it, the bar gets a top edge and
+ * a soft shadow, so it is plain that it lies over content you can scroll to.
  */
 export function BottomBar({ children }: { children: ReactNode }) {
-  return <div className="sticky bottom-0 -mx-4 -mb-5 mt-auto bg-bg px-4 pt-6 pb-4">{children}</div>
+  const end = useRef<HTMLDivElement>(null)
+  const [over, setOver] = useState(false)
+
+  useEffect(() => {
+    const el = end.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // The marker sits where the bar would be without sticking: out of view means the bar covers content.
+    const watch = new IntersectionObserver(([entry]) => setOver(!entry!.isIntersecting))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  return (
+    <>
+      <div
+        className={`sticky bottom-0 -mx-4 -mb-5 mt-auto px-4 pt-6 pb-4 transition-[background-color,box-shadow] duration-200 ${
+          over ? 'border-t border-line bg-surface shadow-[0_-8px_20px_-6px_rgba(0,0,0,0.18)]' : 'border-t border-transparent bg-bg'
+        }`}
+      >
+        {children}
+      </div>
+      <div ref={end} aria-hidden className="h-px" />
+    </>
+  )
 }

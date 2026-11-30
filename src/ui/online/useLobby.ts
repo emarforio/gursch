@@ -1,72 +1,76 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Host } from '../../data/host'
-import type { HandDoc, Lobby, Member } from '../../data/online'
-import { newId, useStore } from '../../data/store'
-import type { Action, GameProblem } from '../../domain/game/engine'
+import type { Action } from '../../domain/game/engine'
+import { EMOJIS, MAX_ONLINE } from '../../domain/game/lobby'
+import type { HandDoc, Lobby, LobbyOp, LobbyProblem } from '../../domain/game/lobby'
+import { useStore } from '../../data/store'
 
 type Online = typeof import('../../data/online')
 
 export type LobbyLoad = { status: 'loading' } | { status: 'missing' } | { status: 'error' } | { status: 'ok'; lobby: Lobby }
 
-/** Most players at one table. Ten players still get five cards each. */
-export const MAX_ONLINE = 10
+export { MAX_ONLINE }
 
 const NAME_KEY = 'gursch.v1.onlineName'
+const EMOJI_KEY = 'gursch.v1.onlineEmoji'
 
-export function savedName(): string {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(NAME_KEY) ?? ''
+    return localStorage.getItem(key)
   } catch {
-    return ''
+    return null
   }
 }
 
-export function saveName(name: string) {
+function write(key: string, value: string) {
   try {
-    localStorage.setItem(NAME_KEY, name)
+    localStorage.setItem(key, value)
   } catch {
-    // Not essential: the name is asked for again next time.
+    // Not essential: it is asked for again next time.
   }
 }
+
+export const savedName = (): string => read(NAME_KEY) ?? ''
+export const saveName = (name: string) => write(NAME_KEY, name)
+
+/** The avatar chosen last time, or a random one the first time. */
+export function savedEmoji(): string {
+  const saved = read(EMOJI_KEY)
+  if (saved && (EMOJIS as readonly string[]).includes(saved)) return saved
+  return EMOJIS[Math.floor(Math.random() * EMOJIS.length)]!
+}
+export const saveEmoji = (emoji: string) => write(EMOJI_KEY, emoji)
 
 /**
- * Follows a lobby live: the public table, who has joined, and this player's
- * own hand. On the host's device it also runs the dealer.
+ * Follows a lobby live: the public table and this player's own hand. Every
+ * change is a request to the server function, which answers with a problem
+ * code when the rules do not allow it.
  */
 export function useLobby(code: string) {
   const uid = useStore((s) => s.playerUid)
   const [online, setOnline] = useState<Online | null>(null)
   const [load, setLoad] = useState<LobbyLoad>({ status: 'loading' })
-  const [members, setMembers] = useState<Member[]>([])
   const [hand, setHand] = useState<HandDoc | null>(null)
-  const [host, setHost] = useState<Host | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
-  const [problem, setProblem] = useState<GameProblem | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<LobbyProblem | null>(null)
   const [failed, setFailed] = useState(false)
-  const lobbyRef = useRef<Lobby | null>(null)
 
   const lobby = load.status === 'ok' ? load.lobby : null
-  lobbyRef.current = lobby
   const isHost = Boolean(lobby && uid && lobby.hostUid === uid)
 
   useEffect(() => {
     let cancelled = false
-    const stops: (() => void)[] = []
+    let stop: (() => void) | undefined
     setLoad({ status: 'loading' })
     import('../../data/online')
       .then((mod) => {
         if (cancelled) return
         setOnline(mod)
-        const fail = () => setLoad({ status: 'error' })
-        stops.push(
-          mod.watchLobby(code, (l) => setLoad(l ? { status: 'ok', lobby: l } : { status: 'missing' }), fail),
-          mod.watchMembers(code, setMembers, fail),
-        )
+        stop = mod.watchLobby(code, (l) => setLoad(l ? { status: 'ok', lobby: l } : { status: 'missing' }), () => setLoad({ status: 'error' }))
       })
       .catch(() => setLoad({ status: 'error' }))
     return () => {
       cancelled = true
-      stops.forEach((stop) => stop())
+      stop?.()
     }
   }, [code])
 
@@ -76,75 +80,59 @@ export function useLobby(code: string) {
     return online.watchHand(code, uid, setHand, () => setFailed(true))
   }, [online, code, uid, seated])
 
-  // The host's device deals. It starts once the lobby is known and stops when the page closes.
-  const ready = lobby !== null
+  // The host keeps the game in their own history too: the account when signed in, the device otherwise.
+  const saved = useRef('')
+  const session = isHost ? lobby?.session : null
   useEffect(() => {
-    if (!isHost || !ready) return
-    let cancelled = false
-    let started: Host | null = null
-    import('../../data/host')
-      .then((mod) =>
-        mod.startHost({
-          lobby: lobbyRef.current!,
-          saveSession: (s) => useStore.getState().repo.saveSession(s),
-          newId,
-          onError: () => setFailed(true),
-        }),
-      )
-      .then((h) => {
-        if (cancelled) return h.close()
-        started = h
-        setHost(h)
-      })
-      .catch(() => setFailed(true))
-    return () => {
-      cancelled = true
-      started?.close()
-      setHost(null)
-    }
-  }, [isHost, ready, code])
+    if (!session) return
+    const text = JSON.stringify(session)
+    if (text === saved.current) return
+    saved.current = text
+    useStore.getState().repo.saveSession(session)
+  }, [session])
 
-  // A move is done when the host has acknowledged it in this player's hand.
-  useEffect(() => {
-    if (pending && hand?.ack === pending) {
-      setPending(null)
-      setProblem(hand.problem)
-    }
-  }, [hand, pending])
-
-  async function submit(action: Action) {
-    if (!uid || pending) return
+  /** Sends an operation. Resolves to true when the server carried it out. */
+  async function request(op: LobbyOp): Promise<boolean> {
+    if (busy) return false
     setProblem(null)
     setFailed(false)
-    if (isHost) {
-      if (host) setProblem(host.act(uid, action))
-      return
-    }
-    if (!online) return
-    const id = newId()
-    setPending(id)
+    setBusy(true)
     try {
-      await online.sendMove(code, uid, { id, action, at: Date.now() })
+      const mod = online ?? (await import('../../data/online'))
+      const result = await mod.send(code, op)
+      if (!result.ok) setProblem(result.problem)
+      return result.ok
     } catch {
-      setPending(null)
       setFailed(true)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Sends an operation in the background, without blocking other requests, such as settings being edited. */
+  async function quietly(op: LobbyOp): Promise<boolean> {
+    try {
+      const mod = online ?? (await import('../../data/online'))
+      return (await mod.send(code, op)).ok
+    } catch {
+      setFailed(true)
+      return false
     }
   }
 
   return {
     load,
     lobby,
-    members,
     hand,
     uid,
-    online,
-    host,
     isHost,
-    /** True while waiting for the host to carry out this player's move. */
-    busy: pending !== null || (isHost && !host),
+    /** True while waiting for the server to answer this player's request. */
+    busy,
     problem,
     failed,
-    setFailed,
-    submit,
+    request,
+    quietly,
+    submit: (action: Action) => request({ op: 'act', action }),
   }
 }

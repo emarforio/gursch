@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Lobby } from '../../data/online'
 import { isWeakHand, sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { maxOpenTrade } from '../../domain/game/engine'
-import type { Action, GameProblem, PublicGame } from '../../domain/game/engine'
-import { cardsToPlay, checkPlay } from '../../domain/game/trick'
+import type { Action, PublicGame } from '../../domain/game/engine'
+import type { Lobby, LobbyProblem } from '../../domain/game/lobby'
+import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
 import type { Dictionary } from '../../i18n'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
@@ -14,9 +14,10 @@ import { ConfirmButton } from '../components/Controls'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
+import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
 import { CardFace, cardList, Fan } from './CardFace'
-import { PokerTable } from './PokerTable'
+import { PokerTable, turnOf } from './PokerTable'
 
 type Props = {
   lobby: Lobby
@@ -24,11 +25,14 @@ type Props = {
   /** This player's id when seated at the table, otherwise null for someone watching. */
   me: string | null
   hand: Card[] | null
+  /** The cards in the hand that were got in the latest trade. */
+  fresh: Card[]
   isHost: boolean
   busy: boolean
-  problem: GameProblem | null
+  problem: LobbyProblem | null
   failed: boolean
   nameOf: (uid: string) => string
+  emojiOf: (uid: string) => string
   submit: (action: Action) => void
   nextRound: () => void
   endGame: () => void
@@ -48,6 +52,7 @@ export function Table(props: Props) {
   const trick = game.trick
 
   useWakeLock(true)
+  useTableSounds(lobby, game, me, props.hand)
 
   // A new step of the game starts with nothing selected.
   const step = `${lobby.round}:${game.phase}:${trick?.turnId}:${hand?.join()}`
@@ -75,17 +80,15 @@ export function Table(props: Props) {
   switch (game.phase) {
     case 'firstTrade': {
       const leads = game.leaderId === me
-      prompt = leads ? t.play.youLead : t.play.leaderChooses(nameOf(game.leaderId))
+      prompt = leads ? t.play.youStart : t.play.starterChooses(nameOf(game.leaderId))
+      // The starter picks the cards to trade straight away; how many they pick is what everyone trades.
+      pickHand = leads
       actions = (
         <>
           {leads && (
-            <div role="group" aria-label={t.play.tradeCount} className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: game.cardsDealt + 1 }, (_, n) => (
-                <Button key={n} className="tabular px-0 text-lg" disabled={busy} onClick={() => submit({ type: 'chooseTrade', count: n })}>
-                  {n}
-                </Button>
-              ))}
-            </div>
+            <Button variant="primary" className={big} disabled={busy} onClick={() => submit({ type: 'chooseTrade', cards: selected })}>
+              {selected.length === 0 ? t.play.keepAll : t.play.trade(selected.length)}
+            </Button>
           )}
           {hand && isWeakHand(hand) && (
             <div className="mt-3">
@@ -191,19 +194,19 @@ export function Table(props: Props) {
       if (!trick) break
       const mine = me !== null && trick.turnId === me && hand !== null
       if (mine) {
-        const rule = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
-        prompt = `${t.play.yourTurn} ${rule}`
+        prompt = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
         pickHand = true
-        const wrong = selected.length > 0 ? checkPlay(trick, me, hand, selected) : null
-        if (wrong) problem ??= t.play.problems[wrong]
       } else {
         prompt = trick.turnId ? t.play.turnOf(nameOf(trick.turnId)) : ''
       }
       if (me) {
         const allowed = mine && selected.length > 0 && checkPlay(trick, me, hand, selected) === null
+        // Only cards that can be part of a play are tappable, so a wrong card cannot be picked.
+        // With some cards picked that are not yet enough, say how many more are needed.
+        const label = !mine ? t.play.notYourTurn : allowed || selected.length === 0 ? t.play.playCards(selected.length) : t.play.pickMore
         actions = (
           <Button variant="primary" className={big} disabled={busy || !allowed} onClick={() => submit({ type: 'play', cards: selected })}>
-            {t.play.playCards(mine ? selected.length : 0)}
+            {label}
           </Button>
         )
       }
@@ -212,25 +215,40 @@ export function Table(props: Props) {
 
     case 'over': {
       prompt = t.play.roundOver
-      actions = isHost ? (
-        <Button variant="primary" className={big} disabled={!recorded} onClick={props.nextRound}>
-          {t.play.nextRound}
+      // Anyone at the table can deal the next round; if several press it, it is dealt once.
+      actions = me ? (
+        <Button variant="primary" className={big} disabled={busy || !recorded} onClick={props.nextRound}>
+          {t.play.playAnother}
         </Button>
       ) : (
-        <p className="flex h-13 items-center text-muted">{t.play.waitingNext(nameOf(lobby.hostUid))}</p>
+        <p className="flex h-13 items-center text-muted">{t.play.waitingNextAnyone}</p>
       )
       break
     }
   }
 
   const offered = game.phase === 'openTake' && me ? (game.open?.offered[me] ?? []) : []
+  const myTurn = me !== null && turnOf(game) === me
+  // During your turn in a trick, the cards that cannot be part of any allowed play are not tappable.
+  const playable = useMemo(() => {
+    if (game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
+    return selectable(trick, me, hand, selected)
+  }, [game.phase, trick, me, hand, selected])
+  const soundOn = useSoundOn()
 
   return (
     <section className="flex flex-1 flex-col">
-      <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
-      <p className="mt-1 text-sm text-muted">{t.play.cardsLeft(game.cardsLeft)}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
+          <p className="mt-1 text-sm text-muted">{t.play.cardsLeft(game.cardsLeft)}</p>
+        </div>
+        <Button size="sm" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>
+          {soundOn ? t.play.soundOn : t.play.soundOff}
+        </Button>
+      </div>
 
-      <PokerTable game={game} me={me} nameOf={nameOf} />
+      <PokerTable game={game} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
       <Notices game={game} t={t} nameOf={nameOf} card={card} />
 
@@ -250,16 +268,22 @@ export function Table(props: Props) {
         </>
       )}
       {isHost && (
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <p className="text-sm text-muted">{t.lobby.hostNote}</p>
+        <div className="mt-6 flex justify-end">
           <ConfirmButton label={t.play.endGame} onConfirm={props.endGame} />
         </div>
       )}
 
       <BottomBar>
-        <p className="mb-1 min-h-12 font-medium" role="status">
-          {busy ? t.play.sending : prompt}
-        </p>
+        {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
+        <div className="mb-1 min-h-12" role="status">
+          {myTurn ? (
+            <p key={`${lobby.round}:${game.tricks.length}:${trick?.turnId}`} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
+              <span className="font-bold">{t.play.yourTurn}</span> {prompt}
+            </p>
+          ) : (
+            <p className="font-medium">{busy ? t.play.sending : prompt}</p>
+          )}
+        </div>
         {offered.length > 0 && (
           <div className="mb-3">
             <h2 className="mb-1.5 text-sm text-muted">{t.play.onOffer}</h2>
@@ -278,15 +302,19 @@ export function Table(props: Props) {
             {/* Keeps the height of a card when the hand is empty at the end of the round. */}
             <div className="min-h-24 pt-3">
               <Fan width="3.5rem">
-                {hand.map((c) => (
-                  <CardFace
-                    key={c}
-                    card={c}
-                    selected={selected.includes(c)}
-                    disabled={busy}
-                    onClick={pickHand ? () => setSelected(toggle(selected, c)) : undefined}
-                  />
-                ))}
+                {hand.map((c) => {
+                  const picked = selected.includes(c)
+                  return (
+                    <CardFace
+                      key={c}
+                      card={c}
+                      selected={picked}
+                      fresh={props.fresh.includes(c)}
+                      disabled={playable !== null && !picked && !playable.has(c)}
+                      onClick={pickHand ? () => !busy && setSelected(toggle(selected, c)) : undefined}
+                    />
+                  )
+                })}
               </Fan>
             </div>
           </div>
@@ -322,4 +350,26 @@ function Notices({ game, t, nameOf, card }: NoticeProps) {
       ))}
     </div>
   )
+}
+
+/**
+ * Sounds for what happens at the table: a whoosh when cards are dealt or
+ * traded into this hand, a snap when cards are played, and a ping when the
+ * game starts waiting for this player.
+ */
+function useTableSounds(lobby: Lobby, game: PublicGame, me: string | null, hand: Card[] | null) {
+  const prev = useRef<{ round: number; hand: Card[] | null; played: number; turn: string | null } | null>(null)
+  const played = game.tricks.reduce((n, t) => n + Object.values(t.plays).flat().length, 0) + (game.trick ? Object.values(game.trick.plays).flat().length : 0)
+  const turn = turnOf(game)
+  useEffect(() => {
+    const before = prev.current
+    prev.current = { round: lobby.round, hand, played, turn }
+    // Nothing on the first render: opening the page is not an event.
+    if (!before) return
+    // New cards in the hand: a new deal or a trade. The lobby and the hand arrive separately, so only the hand counts.
+    const got = hand ? hand.filter((c) => !(before.hand ?? []).includes(c)).length : 0
+    if (got > 0) playDeal(got)
+    else if (played > before.played) playCard()
+    if (me && turn === me && (before.turn !== me || lobby.round !== before.round)) playTurn()
+  }, [lobby.round, hand, played, turn, me])
 }

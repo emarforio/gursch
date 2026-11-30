@@ -9,7 +9,7 @@ Read `RULES.md` before working on anything. It is the source of truth for game r
 - Works well on mobile first, and on desktop.
 - Fully usable without logging in. Data is kept in `localStorage`.
 - Logging in only adds sync across devices and live session sharing. Playing online needs a connection. Hosting a game needs a Google account; joining one does not, as players are signed in anonymously.
-- No backend server of our own. Firebase provides auth, database and static hosting.
+- No backend server of our own. Firebase provides auth, database, static hosting, and one Cloud Function that deals online games.
 - Score entry uses on-screen buttons only. The keyboard must never open during a round.
 - Score entry takes as few taps as possible: one tap per player plus one to save.
 - It is used on a phone at a pub table: a page's main action sits at the bottom of the screen, and the screen stays on during a game.
@@ -25,11 +25,12 @@ Read `RULES.md` before working on anything. It is the source of truth for game r
 | Auth | Firebase Auth, Google sign-in |
 | Database | Cloud Firestore with persistent local cache |
 | Hosting | Firebase Hosting, SPA rewrite to `index.html` |
+| Online dealer | Cloud Functions (2nd gen, Node 22) in `functions/`, bundled with esbuild from the same `src/domain/` code |
 | Offline / install | `vite-plugin-pwa` |
 | Charts | Hand-written SVG components in `src/ui/components/Charts.tsx`, no chart library |
 | Tests | Vitest for the domain layer |
 
-Not used: Firebase Storage (needs the paid Blaze plan) and Cloud Functions. Profile pictures are downscaled in the browser to a 96 px square, at most about 10 KB, and stored as a data URL on the player record.
+Not used: Firebase Storage. Cloud Functions need the pay-as-you-go Blaze plan; the free monthly quota covers a game among friends many times over. Profile pictures are downscaled in the browser to a 96 px square, at most about 10 KB, and stored as a data URL on the player record.
 
 ## Architecture
 
@@ -42,17 +43,18 @@ src/
     formula.ts     parser and evaluator for money formulas
     ledger.ts      per-round debts, balances, settle-up
     stats.ts       session and player statistics
-    game/          the online game: cards.ts, trick.ts (trick rules), engine.ts (one round as a state machine)
+    game/          the online game: cards.ts, trick.ts (trick rules), engine.ts (one round as a state machine),
+                   lobby.ts (lobby documents and every operation on them), online.ts (shared with the server)
   data/
     repository.ts  interface: players, sessions, settings; subscribe + write
     localRepo.ts   localStorage implementation
     firestoreRepo.ts
     migrate.ts     copy local data into the account on first login
     backup.ts      export to and import from a JSON file
-    online.ts      lobbies in Firestore: create, join, watch, send moves
-    host.ts        the dealer that runs on the host's device
+    online.ts      lobbies: watch the lobby and this player's hand, send requests to the server function
   i18n/          en.ts and sv.ts dictionaries, language choice, useT()
   ui/            pages and components
+functions/       the server function: Firestore transactions around domain/game/lobby.ts
 ```
 
 Rules for the code:
@@ -131,10 +133,8 @@ Rounds are embedded in the session document. A round is a few hundred bytes, so 
 users/{uid}                    settings: default SessionConfig
 users/{uid}/players/{playerId}
 sessions/{sessionId}
-lobbies/{code}                 online game: public table, see "Online play"
-lobbies/{code}/members/{uid}
+lobbies/{code}                 online game: public table and members, see "Online play"
 lobbies/{code}/hands/{uid}
-lobbies/{code}/moves/{uid}
 lobbies/{code}/secret/game
 ```
 
@@ -191,8 +191,8 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.
 8. **Rules** — renders `RULES.md`.
 9. **Shared view** — `/s/{sessionId}`, read-only live view, no login needed.
-11. **Online** (`/online`) — enter a name, create a lobby or join one with a code. Creating needs a Google sign-in; signed out, the page offers to sign in instead, and joining still works.
-12. **Lobby** (`/lobby/{code}`) — before the game: invite link, seating that the host can reorder, the host's deal and money settings, start. During the game: the table (see "The table" under "Online play"). Afterwards: final scores.
+11. **Online** (`/online`) — enter a name, pick an emoji avatar, create a lobby or join one with a code. Creating needs a Google sign-in; signed out, the page offers to sign in instead, and joining still works.
+12. **Lobby** (`/lobby/{code}`) — joining: name and avatar. Before the game: invite link, seating that the host can reorder, changing your avatar, the host's deal and money settings, start. During the game: the table (see "The table" under "Online play"). Afterwards: final scores.
 10. **Settings** (`/settings`) — sign in or out, language, light or dark appearance, keep the screen on, export and import data as JSON, delete the account or the data on the device. Called Settings rather than Account because most of it applies without an account. The default config is not edited here: a new session starts from the settings of the last one.
 
 ### Round entry
@@ -265,7 +265,7 @@ Status: 1 to 7 are done and confirmed by Erik against the real Firebase project.
 - **Delete account:** a red button on the Settings page, with a second step to confirm. The user signs in with Google once more (Firebase requires a fresh sign-in, and it confirms the choice), then all their documents are deleted (`users/{uid}`, its players, their sessions), then the Firebase user, and last the app's access is withdrawn at Google (best effort). A checkbox, on by default, first copies the account's players and sessions to this device, merged by id without overwriting. Erik tried it against the real project on 2026-11-12 and it worked.
 - **Delete device data:** signed out, the Settings page has the same kind of red two-step button to delete the players, sessions and settings in `localStorage`. The language and screen choices stay.
 - **Updates:** the installed app updates itself. `src/pwa.ts` registers the service worker, checks for a new version on launch and each time the app comes back into view, and reloads the page once the new version has been installed. Scores entered but not yet saved are lost in that reload, which Erik accepted since updates are rare.
-- **Bottom actions:** `BottomBar` pins the main action of Home, New session and Change players to the bottom of the screen. A bottom tab bar instead of the menu button was considered and left out; it would take height from the score entry.
+- **Bottom actions:** `BottomBar` pins the main action of Home, New session and Change players to the bottom of the screen. A bottom tab bar instead of the menu button was considered and left out; it would take height from the score entry. While there is page content underneath it, the bar gets the surface colour, a top border and a soft upward shadow, so it is plain that it covers content you can scroll to (requested 2026-11-30). On a page that fits, or scrolled to the end, it looks like the page.
 
 ### Milestone 9: Swedish translation
 
@@ -288,45 +288,51 @@ Requested on 2026-11-23: play the game itself together, each on their own phone,
 
 ### Who deals
 
-There is no server of our own and no Cloud Functions (they need the paid plan), so **the host's device is the dealer**. While the lobby page is open on it, `src/data/host.ts` holds the whole game, applies every move through the engine and writes the result. Each player can read only their own hand. Known limits, accepted when this was chosen:
+Changed on 2026-11-30 at Erik's request: so that nobody can, even in theory, see other players' cards, **a Cloud Function deals**. Before that the host's device dealt and could have read every hand.
 
-- The host's device knows every card. A host who opens the developer tools could look.
-- If the host closes the page the game pauses. It resumes where it was when the host opens the lobby again, because the full game is saved after every move.
+`functions/src/index.ts` has two callable functions. `createLobby` makes a lobby with a new code; it refuses an anonymous sign-in, so only Google accounts host. `lobby` takes `{ code, op }` and runs one operation in a Firestore transaction: it reads the lobby and the secret game, applies the operation with `applyOp` from `src/domain/game/lobby.ts`, and writes the lobby, the secret and the hands that changed. It answers `{ ok: true }` or `{ ok: false, problem }`, so a refused move is known at once and there is no acknowledgement round trip. Simultaneous moves (everyone pressing "Ready") are serialised by the transactions.
+
+The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `seats`, `config` and `start` (host only, before the game), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
+
+The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, shared by the app and the function). esbuild bundles the domain code into `functions/lib/index.js`; firebase.json runs the build before each deploy. CI does not deploy functions or rules: run `firebase deploy --only functions,firestore:rules` after changing them.
 
 ### Firestore
 
 | Document | Holds | Read | Write |
 |---|---|---|---|
-| `lobbies/{code}` | status, host, seating, config, the session with the scores, the public game | anyone with the code | host |
-| `lobbies/{code}/members/{uid}` | name and join time | anyone with the code | that player; the host may remove |
-| `lobbies/{code}/hands/{uid}` | the player's cards, and the id and outcome of their last move | that player and the host | host |
-| `lobbies/{code}/moves/{uid}` | the player's latest move | that player and the host | that player |
-| `lobbies/{code}/secret/game` | the full game state, including the deck | host | host |
+| `lobbies/{code}` | status, host, members (name, emoji avatar), seating, config, the session with the scores, the public game | anyone with the code | the function |
+| `lobbies/{code}/hands/{uid}` | the player's cards, and which of them came in the latest trade | that player | the function |
+| `lobbies/{code}/secret/game` | the full game state, including the deck | nobody | the function |
 
 - The code is six letters and digits that cannot be confused (no `i l o 0 1`). The link is `/lobby/{code}`.
-- A player sends a move by overwriting their move document with a new id, and waits until the host writes that id back as `ack` in their hand document, with a `problem` code if the rules did not allow it. The UI checks moves with the same domain functions first, so refusals are rare.
-- The host writes the lobby, the changed hands and the secret in one batch. It keeps its own copy of the lobby and never reads it back, so a late snapshot cannot undo a newer change.
-- When a round ends the host adds it to the session as a normal `Round` (finish, scores, tie-break leader, winner, loser, amount from the formula), both in the lobby and in the host's own history through the repository: the account when signed in, the device otherwise. Players' ids in that session are their Firebase uids.
+- When a round ends the function adds it to the session as a normal `Round` (finish, scores, tie-break starter, winner, loser, amount from the formula). The host's device copies the session into the host's own history through the repository whenever it changes: the account when signed in, the device otherwise. Players' ids in that session are their Firebase uids.
+- Settings the host edits are sent once typing pauses, so a half-written formula is never refused mid-edit.
 
 ### Sign-in
 
-Only players signed in with Google can create a lobby, so the host's game is kept in their account. `firestore.rules` enforces it: a lobby cannot be created with an anonymous sign-in. Players without a Google account are signed in anonymously when they join a lobby (`playerUid()` in `firebase.ts`). An anonymous sign-in never becomes the app's account: the store keeps `user` null and stays on the device's data, and keeps the uid separately as `playerUid`.
+Only players signed in with Google can create a lobby, so the host's game is kept in their account. The function enforces it. Players without a Google account are signed in anonymously when they join a lobby (`playerUid()` in `firebase.ts`). An anonymous sign-in never becomes the app's account: the store keeps `user` null and stays on the device's data, and keeps the uid separately as `playerUid`.
 
 ### The engine
 
 `src/domain/game/` is pure and fully tested, including a test that plays several hundred random rounds and checks that no card is lost or duplicated and nobody is ever stuck.
 
 - A card is a number 0–51; only its value counts. Suits are shown so cards look like cards.
-- `engine.ts` is one round as a state machine with the phases `firstTrade`, `firstDiscard`, `openTrade`, `openVote`, `openTake`, `play`, `over`. `apply(state, player, action, random)` returns the next state or throws a `GameError` with a problem code. `publicView` strips the hands, the deck and the secret choices. `tricks` keeps every finished trick of the round, so players can look back at what was played.
-- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`.
+- `engine.ts` is one round as a state machine with the phases `firstTrade`, `firstDiscard`, `openTrade`, `openVote`, `openTake`, `play`, `over`. `apply(state, player, action, random)` returns the next state or throws a `GameError` with a problem code. `publicView` strips the hands, the new cards (`fresh`), the deck and the secret choices. `tricks` keeps every finished trick of the round, so players can look back at what was played.
+- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`, and `legalPlays` and `selectable`, which the hand uses so only cards that can be part of an allowed play can be picked.
 - The next deal and the money use the same domain code as the scorekeeper (`currentDeal`, `resolveRound`, `roundAmount`).
 
 ### The table
 
 `src/ui/online/PokerTable.tsx` draws the players round an oval card table, clockwise, with this player at the bottom (or the first seat for someone watching). Cards are white like real cards in both themes, with the value in the corner so they stay readable when they overlap.
 
-- Each seat shows the name, cards in hand (the score once the round is over), face-up cards and a "leader" tag. Whoever's turn it is is highlighted.
-- The cards a player puts into a trick lie on the felt in front of them. Cards of players who are out are faded, and the cards leading the trick are outlined. The outline is the only sign of who leads the trick; screen readers get it as text.
+- Each seat shows the emoji avatar, the name, cards in hand (the score once the round is over), the face-up card of the deal while it is shown, and a "starts" tag: before play on the player who starts the round, during play on the starter of the current trick. ("Leader" was renamed to "starts" in the app on 2026-11-30.)
+- An amber marker moves from seat to seat behind the name tags to show whose turn it is (in a trick, or the starter choosing the first trade), and bounces while it is your own. The bottom bar then shows "Your turn" on amber, and the play button says "Not your turn" otherwise.
+- Cards got in a trade are marked "New" in the hand until the next step of the game: the first trade being chosen, an open trade being suggested, or play starting.
+- The starter chooses the first trade by picking the cards to discard (`chooseTrade` carries the cards); the number picked is what everyone trades.
+- At the end of a round the winner's seat gets a crown and the loser's a sad face.
+- The turn marker measures the seat it sits behind, so it fits however much the seat shows.
+- Sounds (`src/ui/sound.ts`, made with the Web Audio API, no files): a whoosh when cards come into your hand, a snap when cards are played, a ping (and a short vibration) when the game starts waiting for you. A button at the top of the table turns them off, saved per device under `gursch.v1.sound`.
+- The cards a player puts into a trick lie on the felt in front of them. Cards of players who are out are faded (to 75%), and the cards leading the trick are outlined. The outline is the only sign of who leads the trick; screen readers get it as text.
 - Between tricks the finished trick stays on the table, faded except for the cards that took it, until the next card is played.
 - Tapping a seat or its cards opens a dialog with everything that player has played this round, trick by trick, and which tricks they took.
 - With more than six players the cards on the table are smaller. The hand is a row that overlaps when it does not fit.
@@ -338,9 +344,9 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 
 - A weak hand can be thrown only while the leader is choosing the first trade, so not in rounds of one or two cards. The new hand has no face-up card.
 - The open trade phase lasts until everyone has pressed "Ready to play". Anyone can suggest open trades, one at a time, as often as they like. A suggested trade can be at most the cards in a hand, and no more than the deck can give everyone.
-- When the face-up card of the deal, or a card taken in an open trade, is still in a player's hand, everyone sees it next to their name.
-- Playing more cards than the trick requires is only allowed as a set that matches or beats the bar.
-- Mixed cards that all match or beat the bar take the lead of the trick without raising the bar.
+- The face-up card of the deal is shown next to the player's name until the first trade is chosen, or with two cards each until an open trade is made or play starts. After that players have to remember it. Cards taken in an open trade are seen when they are offered, and not shown afterwards.
+- Playing more cards than the trick requires is only allowed as a set that matches or beats the bar. Since 2026-11-30 (Erik) this includes a top-up by a player still in the trick: the set raises the bar and the trick to the cards that player has then put in. A player who is out cannot raise. A trick takes at most four cards each (`MAX_TRICK_CARDS`), as a foffel is the largest finish.
+- Mixed cards that all match or beat the bar keep the player in the trick but neither take the lead nor raise the bar (changed 2026-11-30 after Erik's game: an 8 and a 10 on two 7s left the doffel leading).
 - A top-up that matches or beats the bar takes the lead and its value becomes the bar. A player who is out still follows the rule when topping up but cannot take the lead.
 - If the deck and discard pile run out while tied players draw for the leader, the first of them in seat order leads.
 - With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played and shown at once.
@@ -349,7 +355,6 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 ### Not built yet
 
 - Changing the seating or the deal between rounds, and players joining or leaving once the game has started. The host can end the game and start a new lobby.
-- Telling the other players when the host's device has gone away.
 - Removing old lobbies. They hold names and scores only.
 
 ## Firebase setup
@@ -361,10 +366,10 @@ The app is local-only until a Firebase project is configured. All SDK code is in
 3. Firestore: create the database in production mode.
 4. Copy `.env.example` to `.env` and fill in the web app's `firebaseConfig` values. Restart the dev server.
 5. Install the CLI (`npm i -g firebase-tools`), run `firebase login` and `firebase use --add`.
-6. Deploy the rules with `firebase deploy --only firestore:rules`.
+6. Upgrade the project to the Blaze plan (needed for Cloud Functions), run `npm ci --prefix functions`, and deploy the rules and the dealer with `firebase deploy --only firestore:rules,functions`.
 7. Deploy the site with `npm run build` and `firebase deploy --only hosting`.
 
-The live site is https://gursch.marfor.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules are not deployed by CI: run `firebase deploy --only firestore:rules` after changing them.
+The live site is https://gursch.marfor.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules and the function are not deployed by CI: run `firebase deploy --only firestore:rules,functions` after changing them. `.github/workflows/test.yml` type-checks, tests and builds every push to `main` and every pull request, including ones from forks.
 
 When hosting on a domain other than the Firebase ones, add it under Authentication > Settings > Authorized domains.
 
@@ -372,8 +377,10 @@ When hosting on a domain other than the Firebase ones, add it under Authenticati
 
 The Firebase Emulator Suite runs Auth and Firestore on the device, so signed-in features can be developed without the real project. It needs Java 21 or newer.
 
-1. `npm run emulators` starts Auth (9099), Firestore (8180) and the emulator UI at http://localhost:4000. It uses the project id `demo-gursch`. Ids starting with `demo-` never reach a real project, and no `firebase login` is needed. Data is saved to `.emulator-data/` (gitignored) on exit and loaded on the next start.
-2. `npm run dev:emulator` starts Vite in the `emulator` mode. `.env.emulator` overrides `.env` with the demo project and sets `VITE_USE_EMULATORS=true`, which makes `src/data/firebase.ts` connect to the emulators.
+0. Run `npm ci --prefix functions` once. `npm run typecheck` also checks `functions/`.
+1. `npm run emulators` builds the function and starts Auth (9099), Firestore (8180), Functions (5001) and the emulator UI at http://localhost:4000. It uses the project id `demo-gursch`. Ids starting with `demo-` never reach a real project, and no `firebase login` is needed. Data is saved to `.emulator-data/` (gitignored) on exit and loaded on the next start.
+2. `npm run functions:watch` in another terminal rebuilds the function on every change, and the emulator reloads it.
+3. `npm run dev:emulator` starts Vite in the `emulator` mode. `.env.emulator` overrides `.env` with the demo project and sets `VITE_USE_EMULATORS=true`, which makes `src/data/firebase.ts` and `src/data/online.ts` connect to the emulators.
 
 `npm run dev` still uses the real project. The Firestore emulator loads `firestore.rules` and reloads it on save, and the emulator UI's Requests tab shows which rule allowed or denied each request. Google sign-in opens the emulator's fake account picker. Use two browser windows with different accounts to test sharing. Revoking the Google token on account deletion goes to the real Google and fails without harm.
 
@@ -390,4 +397,4 @@ All of these are confirmed by Erik. Do not reopen them without asking.
 5. Dofflar, trofflar and fofflar played during a round are not recorded, only the kind of finish.
 6. Sessions have no score target and end manually.
 7. The app is offered in English and Swedish, defaulting to the device language and changeable by the user. This replaces the earlier English-only decision.
-8. Online play (2026-11-23): the host's device deals, players without an account sign in anonymously, and all the rules are played. See "Online play".
+8. Online play (2026-11-23): players without an account sign in anonymously, and all the rules are played. See "Online play". Since 2026-11-30 a Cloud Function deals instead of the host's device.
