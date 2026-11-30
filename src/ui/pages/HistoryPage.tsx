@@ -18,10 +18,19 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
           <li key={s.id}>
             <Link to={`/session/${s.id}`} className="block px-3 py-3">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">{s.name}</span>
-                <span className="text-sm text-muted">
+                <span className="flex min-w-0 items-center gap-2 font-semibold">
+                  {/* A pulsing dot, the same as on the live view, marks a game still being played. */}
+                  {!s.endedAt && <span aria-hidden className="live-dot h-2.5 w-2.5 shrink-0 rounded-full bg-good" />}
+                  <span className="truncate">{s.name}</span>
+                </span>
+                <span className="shrink-0 text-sm text-muted">
                   {t.common.rounds(rounds)}
-                  {!s.endedAt && ` · ${t.history.inProgress}`}
+                  {!s.endedAt && (
+                    <>
+                      {' · '}
+                      <span className="font-medium text-good">{t.history.inProgress}</span>
+                    </>
+                  )}
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted">
