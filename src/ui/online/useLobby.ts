@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { Action } from '../../domain/game/engine'
 import { EMOJIS, MAX_ONLINE } from '../../domain/game/lobby'
 import type { HandDoc, Lobby, LobbyOp, LobbyProblem } from '../../domain/game/lobby'
+import { failureOf } from '../../data/failure'
+import type { Failure } from '../../data/failure'
 import { useStore } from '../../data/store'
+import type { Dictionary } from '../../i18n'
 
 type Online = typeof import('../../data/online')
 
@@ -40,6 +43,13 @@ export function savedEmoji(): string {
 }
 export const saveEmoji = (emoji: string) => write(EMOJI_KEY, emoji)
 
+/** What to tell the player when a request could not be carried out. */
+export function failureText(t: Dictionary, failure: Failure): string {
+  if (failure === 'signInOff') return t.online.signInOff
+  if (failure === 'signIn') return t.online.signInFailed
+  return t.online.failed
+}
+
 /**
  * Follows a lobby live: the public table and this player's own hand. Every
  * change is a request to the server function, which answers with a problem
@@ -52,7 +62,7 @@ export function useLobby(code: string) {
   const [hand, setHand] = useState<HandDoc | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<LobbyProblem | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<Failure | null>(null)
 
   const lobby = load.status === 'ok' ? load.lobby : null
   const isHost = Boolean(lobby && uid && lobby.hostUid === uid)
@@ -77,7 +87,7 @@ export function useLobby(code: string) {
   const seated = Boolean(uid && lobby?.seats.includes(uid) && lobby.status === 'playing')
   useEffect(() => {
     if (!online || !uid || !seated) return setHand(null)
-    return online.watchHand(code, uid, setHand, () => setFailed(true))
+    return online.watchHand(code, uid, setHand, () => setFailed('connection'))
   }, [online, code, uid, seated])
 
   // The host keeps the game in their own history too: the account when signed in, the device otherwise.
@@ -95,15 +105,15 @@ export function useLobby(code: string) {
   async function request(op: LobbyOp): Promise<boolean> {
     if (busy) return false
     setProblem(null)
-    setFailed(false)
+    setFailed(null)
     setBusy(true)
     try {
       const mod = online ?? (await import('../../data/online'))
       const result = await mod.send(code, op)
       if (!result.ok) setProblem(result.problem)
       return result.ok
-    } catch {
-      setFailed(true)
+    } catch (e) {
+      setFailed(failureOf(e))
       return false
     } finally {
       setBusy(false)
@@ -115,8 +125,8 @@ export function useLobby(code: string) {
     try {
       const mod = online ?? (await import('../../data/online'))
       return (await mod.send(code, op)).ok
-    } catch {
-      setFailed(true)
+    } catch (e) {
+      setFailed(failureOf(e))
       return false
     }
   }
@@ -130,6 +140,7 @@ export function useLobby(code: string) {
     /** True while waiting for the server to answer this player's request. */
     busy,
     problem,
+    /** Why the last request failed when it never reached the rules, such as no connection. */
     failed,
     request,
     quietly,

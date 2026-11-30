@@ -13,7 +13,7 @@ import { SettleUp } from '../components/SettleUp'
 import { fmtDate } from '../format'
 import { EmojiPicker } from '../online/EmojiPicker'
 import { Table } from '../online/Table'
-import { MAX_ONLINE, saveEmoji, savedEmoji, saveName, savedName, useLobby } from '../online/useLobby'
+import { failureText, MAX_ONLINE, saveEmoji, savedEmoji, saveName, savedName, useLobby } from '../online/useLobby'
 
 export function LobbyPage() {
   const { id = '' } = useParams()
@@ -144,7 +144,7 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
       {full && <p className="mt-4 text-muted">{t.lobby.full(MAX_ONLINE)}</p>}
       {(L.failed || L.problem) && (
         <p className="mt-4 text-bad" role="alert">
-          {L.problem ? t.play.problems[L.problem] : t.online.failed}
+          {L.problem ? t.play.problems[L.problem] : L.failed && failureText(t, L.failed)}
         </p>
       )}
       <BottomBar>
@@ -278,7 +278,7 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
       <BottomBar>
         {(L.failed || L.problem) && (
           <p className="mb-2 text-sm text-bad" role="alert">
-            {L.problem ? t.play.problems[L.problem] : t.online.failed}
+            {L.problem ? t.play.problems[L.problem] : L.failed && failureText(t, L.failed)}
           </p>
         )}
         {isHost ? (

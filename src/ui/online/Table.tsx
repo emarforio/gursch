@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { Failure } from '../../data/failure'
 import { isWeakHand, sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { maxOpenTrade } from '../../domain/game/engine'
@@ -18,6 +19,7 @@ import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
+import { failureText } from './useLobby'
 
 type Props = {
   lobby: Lobby
@@ -30,7 +32,7 @@ type Props = {
   isHost: boolean
   busy: boolean
   problem: LobbyProblem | null
-  failed: boolean
+  failed: Failure | null
   nameOf: (uid: string) => string
   emojiOf: (uid: string) => string
   submit: (action: Action) => void
@@ -73,7 +75,7 @@ export function Table(props: Props) {
   let prompt = ''
   let pickHand = false
   let actions: ReactNode = null
-  let problem: string | null = props.failed ? t.online.failed : props.problem ? t.play.problems[props.problem] : null
+  let problem: string | null = props.failed ? failureText(t, props.failed) : props.problem ? t.play.problems[props.problem] : null
   const chosen = me !== null && game.chosen.includes(me)
   const big = 'h-13 w-full text-lg'
 
