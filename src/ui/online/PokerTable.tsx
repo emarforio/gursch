@@ -5,6 +5,7 @@ import type { PublicGame } from '../../domain/game/engine'
 import type { Trick } from '../../domain/game/trick'
 import { resolveRound } from '../../domain/scoring'
 import { useT } from '../../i18n'
+import { Icon } from '../components/Icon'
 import { CardFace, CardTag } from './CardFace'
 import type { CardSize } from './CardFace'
 
@@ -274,7 +275,10 @@ function History({ id, name, game, onClose }: HistoryProps) {
           </p>
         )}
         <form method="dialog" className="mt-4">
-          <button className="h-11 w-full rounded-lg bg-sunken font-medium">{t.play.close}</button>
+          <button className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sunken font-medium">
+            <Icon name="close" size={18} />
+            {t.play.close}
+          </button>
         </form>
       </div>
     </dialog>

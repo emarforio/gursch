@@ -7,6 +7,7 @@ import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
+import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { SettleUp } from '../components/SettleUp'
@@ -148,7 +149,13 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
         </p>
       )}
       <BottomBar>
-        <Button variant="primary" className="h-13 w-full text-lg" disabled={!trimmed || L.busy || full} onClick={join}>
+        <Button
+          variant="primary"
+          className="flex h-13 w-full items-center justify-center gap-2 text-lg"
+          disabled={!trimmed || L.busy || full}
+          onClick={join}
+        >
+          {!L.busy && <Icon name="join" />}
           {L.busy ? t.online.working : t.lobby.join}
         </Button>
       </BottomBar>
@@ -170,7 +177,7 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
   const taken = Object.entries(lobby.members)
     .filter(([id]) => id !== myId)
     .map(([, m]) => m.emoji)
-  const small = 'h-9 w-9 rounded-lg bg-sunken text-lg disabled:opacity-40'
+  const small = 'grid h-9 w-9 place-items-center rounded-lg bg-sunken disabled:opacity-40'
 
   // The host edits the settings here and they are sent once typing pauses, so a formula can be
   // half written without the server refusing it.
@@ -229,14 +236,14 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
               {isHost && (
                 <>
                   <button className={small} disabled={i === 0 || busy} onClick={() => move(i, -1)} aria-label={t.seating.moveUp(m.name)}>
-                    ↑
+                    <Icon name="up" size={18} />
                   </button>
                   <button className={small} disabled={i === seats.length - 1 || busy} onClick={() => move(i, 1)} aria-label={t.seating.moveDown(m.name)}>
-                    ↓
+                    <Icon name="down" size={18} />
                   </button>
                   {id !== lobby.hostUid && (
                     <button className={small} disabled={busy} onClick={() => void L.request({ op: 'leave', uid: id })} aria-label={t.lobby.remove(m.name)}>
-                      ×
+                      <Icon name="close" size={18} />
                     </button>
                   )}
                 </>
@@ -270,7 +277,8 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
       )}
 
       {!isHost && (
-        <Button variant="quiet" className="mt-4 self-start px-0" disabled={busy} onClick={leave}>
+        <Button variant="quiet" className="mt-4 flex items-center gap-2 self-start px-0" disabled={busy} onClick={leave}>
+          <Icon name="leave" size={18} />
           {t.lobby.leave}
         </Button>
       )}
@@ -285,10 +293,11 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
           <>
             <Button
               variant="primary"
-              className="h-13 w-full text-lg"
+              className="flex h-13 w-full items-center justify-center gap-2 text-lg"
               disabled={busy || seats.length < 2 || !isConfigValid(draft)}
               onClick={start}
             >
+              {seats.length >= 2 && <Icon name="start" />}
               {seats.length < 2 ? t.lobby.needTwo : t.lobby.start(seats.length)}
             </Button>
           </>
@@ -331,11 +340,13 @@ function Invite({ code }: { code: string }) {
       <p className="text-muted">{t.lobby.invite}</p>
       <p className="mt-3 select-all break-all rounded-lg bg-bg px-3 py-2 text-sm">{url}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={copy}>
+        <Button size="sm" variant="primary" className="flex items-center gap-1.5" onClick={copy}>
+          <Icon name={copied ? 'check' : 'copy'} size={16} />
           {copied ? t.share.copied : t.share.copyLink}
         </Button>
         {typeof navigator.share === 'function' && (
-          <Button size="sm" onClick={send}>
+          <Button size="sm" className="flex items-center gap-1.5" onClick={send}>
+            <Icon name="share" size={16} />
             {t.share.send}
           </Button>
         )}
