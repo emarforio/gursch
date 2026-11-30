@@ -72,6 +72,7 @@ export const sv: Dictionary = {
     undo: 'Ångra',
     changePlayers: 'Byt spelare',
     manage: 'Inställningar och avsluta',
+    share: 'Dela live',
     hints: {
       oneCard: 'Delas ut nedvänt, inget byte. Ett extra uppvänt kort var avgör vem som börjar.',
       twoCards: 'Inget första byte. Ett öppet byte är fortfarande tillåtet.',
@@ -164,6 +165,7 @@ export const sv: Dictionary = {
     copyLink: 'Kopiera länken',
     send: 'Skicka…',
     stop: 'Sluta dela',
+    open: 'Öppna livevyn',
   },
 
   charts: {

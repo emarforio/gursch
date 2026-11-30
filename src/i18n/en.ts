@@ -79,6 +79,7 @@ export const en = {
     undo: 'Undo',
     changePlayers: 'Change players',
     manage: 'Settings and end session',
+    share: 'Share live',
     hints: {
       oneCard: 'Dealt face down, no trade. One extra face-up card each decides who starts.',
       twoCards: 'No first trade. An open trade is still allowed.',
@@ -171,6 +172,7 @@ export const en = {
     copyLink: 'Copy link',
     send: 'Send…',
     stop: 'Stop sharing',
+    open: 'Open the live view',
   },
 
   charts: {

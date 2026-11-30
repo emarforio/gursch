@@ -8,6 +8,7 @@ import { fmtMoney, formulaProblem } from '../format'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
 import { Segmented } from './Controls'
+import { Icon } from './Icon'
 
 const NUMBER_CARDS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 const FACE_CARDS = [11, 12, 13, 14]
@@ -227,7 +228,8 @@ export function RoundEntry({ seats, person, formula, cards, initial, saveLabel, 
                   </button>
                 </p>
               )}
-              <Button variant="primary" className="mt-3 w-full" disabled={amount === null} onClick={save}>
+              <Button variant="primary" className="mt-3 flex w-full items-center justify-center gap-2" disabled={amount === null} onClick={save}>
+                <Icon name="check" />
                 {saveLabel ?? t.entry.saveRound}
               </Button>
             </div>
