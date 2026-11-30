@@ -5,6 +5,7 @@ import type { PublicGame } from '../../domain/game/engine'
 import type { Trick } from '../../domain/game/trick'
 import { resolveRound } from '../../domain/scoring'
 import { useT } from '../../i18n'
+import { Felt, onEllipse as at, seatAngle } from '../components/Felt'
 import { Icon } from '../components/Icon'
 import { CardFace, CardTag } from './CardFace'
 import type { CardSize } from './CardFace'
@@ -33,11 +34,6 @@ function starterOf(game: PublicGame): string | null {
 /** The face-up cards of the deal, while they are still shown. */
 const faceUpOf = (game: PublicGame, id: string): Card | undefined => (game.phase === 'over' ? undefined : game.faceUp?.[id])
 
-/** A point on an ellipse around the middle of the table, as CSS percentages. `rx` and `ry` are percent of the table. */
-function at(angle: number, rx: number, ry: number) {
-  return { left: `${50 + rx * Math.cos(angle)}%`, top: `${50 + ry * Math.sin(angle)}%` }
-}
-
 /**
  * The players seated round a card table, clockwise, with this player at the
  * bottom. The cards each player puts into a trick lie on the felt in front of
@@ -60,7 +56,7 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
   const shown = game.phase === 'over' || between ? game.lastTrick : current
   const faded = between
   const turn = turnOf(game)
-  const seatAt = (i: number) => at(Math.PI / 2 + (i * 2 * Math.PI) / order.length, 36, 43)
+  const seatAt = (i: number) => at(seatAngle(i, order.length), 36, 43)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
@@ -87,10 +83,7 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
   return (
     <>
       <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md">
-        <div
-          aria-hidden
-          className="absolute inset-x-[14%] inset-y-[7%] rounded-[50%] border-[10px] border-felt-edge bg-felt shadow-[inset_0_0_40px_rgba(0,0,0,0.35)]"
-        />
+        <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Deck count={game.cardsLeft} label={t.play.cardsLeft(game.cardsLeft)} />
 
         {/* Moves from seat to seat behind the name tags, so it is plain whose turn it is. */}
@@ -104,7 +97,7 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
         )}
 
         {order.map((id, i) => {
-          const angle = Math.PI / 2 + (i * 2 * Math.PI) / order.length
+          const angle = seatAngle(i, order.length)
           const name = id === me ? t.play.you : nameOf(id)
           const offered = game.phase === 'openTake' ? (game.open?.offered[id] ?? []) : []
           const played = shown?.plays[id] ?? []

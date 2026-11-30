@@ -88,6 +88,16 @@
   color-scheme: dark;
 }
 
+/* A landscape screen at least as wide as a laptop, such as a TV on the wall. The shared view fills it without scrolling. */
+@custom-variant wall (@media (min-width: 64rem) and (orientation: landscape));
+
+/* On such a screen the shared view's text grows with the width, so it can be read from across the room. */
+@media (min-width: 64rem) and (orientation: landscape) {
+  html.spectate {
+    font-size: clamp(16px, 1.05vw, 32px);
+  }
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -233,12 +243,24 @@ button {
   animation: your-turn 350ms ease-out;
 }
 
+/* The dot by "Live" on the shared view, which pulses slowly so it is plain the page updates by itself. */
+@keyframes live-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.live-dot {
+  animation: live-dot 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .turn-marker {
     transition: none;
   }
   .turn-marker[data-mine='true'],
-  .your-turn {
+  .your-turn,
+  .live-dot {
     animation: none;
   }
 }

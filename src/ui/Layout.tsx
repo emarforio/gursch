@@ -13,6 +13,8 @@ export function Layout() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const main = useRef<HTMLElement>(null)
+  // The shared view is also shown on a wall or a TV, so it uses the whole width.
+  const width = location.pathname.startsWith('/s/') ? 'max-w-none' : 'max-w-3xl'
 
   const pages = [
     { to: '/', label: t.nav.game },
@@ -54,7 +56,7 @@ export function Layout() {
         {t.nav.skip}
       </a>
       <header className="relative z-20 border-b border-line bg-surface">
-        <div className="mx-auto flex h-12 max-w-3xl items-center gap-2 px-4">
+        <div className={`mx-auto flex h-12 ${width} items-center gap-2 px-4`}>
           <NavLink to="/" className="flex-1 text-lg font-bold">
             Gursch
           </NavLink>
@@ -123,7 +125,7 @@ export function Layout() {
         className="flex-1 overflow-y-auto outline-none"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="mx-auto flex min-h-full max-w-3xl flex-col px-4 py-5">
+        <div className={`mx-auto flex min-h-full ${width} flex-col px-4 py-5`}>
           {loading ? (
             <p className="text-muted" role="status">
               {t.nav.loading}

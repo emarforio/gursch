@@ -474,6 +474,13 @@ export const en = {
     live: 'Live, updates automatically',
     each: 'each',
     lastRound: 'Last round:',
+    nextRound: (round: number) => `Round ${round} next`,
+    standings: 'Standings',
+    player: 'Player',
+    winRate: 'Win %',
+    rank: 'Place',
+    lastCard: (card: string) => `Last round: ${card}`,
+    nobodySeated: 'Nobody is seated.',
   },
 
   stats: {

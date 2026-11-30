@@ -9,18 +9,24 @@ export function seriesColor(index: number): string {
   return index >= 0 && index < SERIES_COUNT ? `var(--series-${index + 1})` : 'var(--muted)'
 }
 
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number, number] {
   const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+  const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth))
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight })
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
-    setWidth(el.clientWidth)
+    measure()
     return () => ro.disconnect()
   }, [])
-  return [ref, width]
+  return [ref, size.width, size.height]
+}
+
+/** How much larger than normal the page's text is, so the lettering in a chart can follow it. */
+function textScale(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1
 }
 
 function niceTicks(min: number, max: number, target = 4): number[] {
@@ -36,16 +42,20 @@ function niceTicks(min: number, max: number, target = 4): number[] {
 
 export type Series = { id: string; name: string; color: string; values: number[] }
 
-/** Running balance per player. values[0] is the starting point before round 1. */
-export function LineChart({ series }: { series: Series[] }) {
+/**
+ * Running balance per player. values[0] is the starting point before round 1.
+ * With `fill` the chart takes the height of its container instead of a fixed one.
+ */
+export function LineChart({ series, fill = false }: { series: Series[]; fill?: boolean }) {
   const t = useT()
-  const [ref, width] = useWidth()
+  const [ref, width, boxHeight] = useWidth()
+  const k = textScale()
   const [hover, setHover] = useState<number | null>(null)
   const count = Math.max(...series.map((s) => s.values.length), 1)
   const last = count - 1
   const direct = series.length <= 4
-  const H = 220
-  const m = { t: 10, r: direct ? 12 + Math.min(90, Math.max(...series.map((s) => s.name.length), 1) * 8) : 12, b: 26, l: 40 }
+  const H = fill ? boxHeight : 220
+  const m = { t: 10, r: (direct ? 12 + Math.min(90, Math.max(...series.map((s) => s.name.length), 1) * 8) : 12) * k, b: 26 * k, l: 40 * k }
   const iw = Math.max(width - m.l - m.r, 10)
   const ih = H - m.t - m.b
   const all = series.flatMap((s) => s.values)
@@ -67,14 +77,15 @@ export function LineChart({ series }: { series: Series[] }) {
   const labels = series
     .map((s) => ({ s, y: y(s.values[s.values.length - 1] ?? 0) }))
     .sort((a, b) => a.y - b.y)
-  for (let i = 1; i < labels.length; i++) labels[i]!.y = Math.max(labels[i]!.y, labels[i - 1]!.y + 14)
+  for (let i = 1; i < labels.length; i++) labels[i]!.y = Math.max(labels[i]!.y, labels[i - 1]!.y + 14 * k)
 
   const hovered = hover === null ? null : [...series].sort((a, b) => (b.values[hover] ?? 0) - (a.values[hover] ?? 0))
 
   return (
-    <div>
-      <div ref={ref} className="relative">
-        {width > 0 && (
+    <div className={fill ? 'flex min-h-0 flex-1 flex-col' : ''}>
+      <div ref={ref} className={fill ? 'relative min-h-0 flex-1 overflow-hidden' : 'relative'}>
+        {/* Filling a box too short for a readable chart, it is left out rather than squashed. */}
+        {width > 0 && H >= 90 && (
           <svg
             width={width}
             height={H}
@@ -95,13 +106,13 @@ export function LineChart({ series }: { series: Series[] }) {
                   stroke={v === 0 ? 'var(--muted)' : 'var(--line)'}
                   strokeWidth={1}
                 />
-                <text x={m.l - 6} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--muted)">
+                <text x={m.l - 6 * k} y={y(v) + 4 * k} textAnchor="end" fontSize={11 * k} fill="var(--muted)">
                   {fmtMoney(v)}
                 </text>
               </g>
             ))}
             {xTicks.map((i) => (
-              <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--muted)">
+              <text key={i} x={x(i)} y={H - 8 * k} textAnchor="middle" fontSize={11 * k} fill="var(--muted)">
                 {i}
               </text>
             ))}
@@ -111,7 +122,7 @@ export function LineChart({ series }: { series: Series[] }) {
                 <polyline
                   fill="none"
                   stroke={s.color}
-                  strokeWidth={2}
+                  strokeWidth={2 * k}
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
@@ -123,7 +134,7 @@ export function LineChart({ series }: { series: Series[] }) {
             ))}
             {direct &&
               labels.map(({ s, y: ly }) => (
-                <text key={s.id} x={m.l + iw + 8} y={ly + 4} fontSize={12} fill="var(--text)">
+                <text key={s.id} x={m.l + iw + 8 * k} y={ly + 4 * k} fontSize={12 * k} fill="var(--text)">
                   {s.name}
                 </text>
               ))}

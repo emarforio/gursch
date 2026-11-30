@@ -462,6 +462,13 @@ export const sv: Dictionary = {
     live: 'Live, uppdateras automatiskt',
     each: 'var',
     lastRound: 'Förra rundan:',
+    nextRound: (round) => `Runda ${round} härnäst`,
+    standings: 'Ställning',
+    player: 'Spelare',
+    winRate: 'Vinst %',
+    rank: 'Placering',
+    lastCard: (card) => `Förra rundan: ${card}`,
+    nobodySeated: 'Ingen sitter vid bordet.',
   },
 
   stats: {
