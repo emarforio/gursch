@@ -1,6 +1,6 @@
 # Gursch scorekeeper — project plan
 
-A small web app for the card game Gursch. At a real table it keeps score: it records the result of each round, works out winner, loser, money and the next deal size, and shows stats. It can also run the game itself online, with each player on their own phone (see "Online play"), and then keeps the score the same way.
+A small web app for the card game Gursch. At a real table it keeps score: it records the result of each round, works out winner, loser, money and the next deal size, and shows stats. It can also run the game itself online, with each player on their own device (phone or computer) (see "Online play"), and then keeps the score the same way.
 
 Read `RULES.md` before working on anything. It is the source of truth for game rules, and the app's rules page renders it.
 
@@ -191,7 +191,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.
 8. **Rules** — renders `RULES.md`.
 9. **Shared view** — `/s/{sessionId}`, read-only live view, no login needed.
-11. **Online** (`/online`) — enter a name, pick an emoji avatar, create a lobby or join one with a code. Creating needs a Google sign-in; signed out, the page offers to sign in instead, and joining still works.
+11. **Online** (`/online`) — first a choice: host a game or join one, kept in the URL as `?as=host` or `?as=join` so that the back button returns to the choice. Hosting needs a Google sign-in, so a signed-out player is offered that straight away; signed in, they enter a name, pick an emoji avatar and create the lobby. Joining only asks for the code, as the lobby page asks for the name and avatar.
 12. **Lobby** (`/lobby/{code}`) — joining: name and avatar. Before the game: invite link, seating that the host can reorder, changing your avatar, the host's deal and money settings, start. During the game: the table (see "The table" under "Online play"). Afterwards: final scores.
 10. **Settings** (`/settings`) — sign in or out, language, light or dark appearance, keep the screen on, export and import data as JSON, delete the account or the data on the device. Called Settings rather than Account because most of it applies without an account. The default config is not edited here: a new session starts from the settings of the last one.
 
@@ -215,6 +215,8 @@ Erik wants the app not to look AI-generated. Specifically:
 - No monospace fonts anywhere, including numbers, scores and the formula editor. Use one good proportional typeface with tabular figures for score columns.
 - No tinted buttons with a stronger outline in the same colour. Buttons are either solid fills or plain neutral surfaces, with borders used sparingly.
 - Also avoid the related defaults: purple or blue gradients, glowing shadows, emoji as icons, pill badges on everything, and cards nested inside cards.
+- Icons: hand-drawn line icons in `src/ui/components/Icon.tsx` (24-unit grid, 2px stroke, `currentColor`), no icon library. Use them to tell choices apart at a glance and on main buttons, next to the label rather than instead of it.
+- Wording stays device-neutral: the app is used on computers as well as phones, so say "device" or "the app", not "phone".
 - Keep it simple and plain: a mostly neutral palette with one accent colour, generous tap targets, and the score table as the visual centre. No theme or decoration beyond that.
 - Support light and dark mode, following the system setting by default. Settings has a choice of Automatic, Light and Dark, saved per device under `gursch.v1.theme` and applied as `data-theme` on `<html>` (`src/ui/theme.ts`, with a small inline script in `index.html` so a chosen theme does not flash).
 

@@ -140,9 +140,9 @@ där `max_score` är förlorarens poäng och `min_score` är vinnarens poäng. I
 
 ## Spela online
 
-Appen kan dela ut och sköta spelet när alla spelar på sin egen telefon. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens telefon, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
+Appen kan dela ut och sköta spelet när alla spelar på sin egen enhet. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens enhet, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
 
-Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och din telefon plingar när det är din tur (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
+Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när det är din tur (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
 
 Korten som alla spelar ligger kvar på bordet framför dem. Tryck på en spelare för att se allt den har spelat i rundan.
 
