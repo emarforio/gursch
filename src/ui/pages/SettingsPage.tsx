@@ -8,9 +8,25 @@ import type { LanguageChoice } from '../../i18n'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { Segmented } from '../components/Controls'
+import { Flag } from '../components/Flag'
+import { Icon } from '../components/Icon'
+import type { IconName } from '../components/Icon'
 import { setThemeChoice, useTheme } from '../theme'
 import type { ThemeChoice } from '../theme'
 import { setKeepAwake, useKeepAwake, wakeLockSupported } from '../wakeLock'
+
+/** A section heading with an icon, so the sections can be told apart when skimming. */
+function Heading({ icon, children, first = false }: { icon: IconName; children: React.ReactNode; first?: boolean }) {
+  return (
+    <h2 className={`${first ? 'mt-5' : 'mt-8 mb-2'} flex items-center gap-2 font-semibold`}>
+      <Icon name={icon} className="text-muted" />
+      {children}
+    </h2>
+  )
+}
+
+/** Room for an icon before a button's label. */
+const withIcon = 'flex items-center gap-2'
 
 export function useImport() {
   const user = useStore((s) => s.user)
@@ -64,7 +80,9 @@ export function SettingsPage() {
     <section>
       <h1 className="text-2xl font-bold">{t.nav.settings}</h1>
 
-      <h2 className="mt-5 font-semibold">{t.account.title}</h2>
+      <Heading icon="signIn" first>
+        {t.account.title}
+      </Heading>
 
       {!firebaseConfigured ? (
         <p className="mt-2 text-muted">{t.account.notConfigured}</p>
@@ -87,7 +105,8 @@ export function SettingsPage() {
           {pending && pending.players + pending.sessions > 0 && (
             <div className="mt-5 rounded-xl bg-surface p-3">
               <p>{t.account.notInAccount(pending.players, pending.sessions)}</p>
-              <Button className="mt-3" onClick={() => setCopied(pending.run())}>
+              <Button className={`mt-3 ${withIcon}`} onClick={() => setCopied(pending.run())}>
+                <Icon name="copy" size={18} />
                 {t.account.copy}
               </Button>
             </div>
@@ -98,7 +117,8 @@ export function SettingsPage() {
             </p>
           )}
 
-          <Button className="mt-6" disabled={busy} onClick={() => run(signOut)}>
+          <Button className={`mt-6 ${withIcon}`} disabled={busy} onClick={() => run(signOut)}>
+            <Icon name="leave" size={18} />
             {t.account.signOut}
           </Button>
           <p className="mt-2 text-sm text-muted">{t.account.afterSignOut}</p>
@@ -106,7 +126,8 @@ export function SettingsPage() {
       ) : (
         <>
           <p className="mt-2 text-muted">{t.account.noAccountNeeded}</p>
-          <Button variant="primary" className="mt-3" disabled={busy} onClick={() => run(signIn)}>
+          <Button variant="primary" className={`mt-3 ${withIcon}`} disabled={busy} onClick={() => run(signIn)}>
+            <Icon name="join" size={18} />
             {t.account.signInGoogle}
           </Button>
           {syncMessage && (
@@ -137,16 +158,16 @@ function LanguagePicker() {
   const choice = useLanguage((s) => s.choice)
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.language.title}</h2>
+      <Heading icon="globe">{t.language.title}</Heading>
       <Segmented<LanguageChoice>
         label={t.language.title}
         value={choice}
         onChange={setLanguageChoice}
         options={[
-          { value: 'auto', label: t.language.automatic },
+          { value: 'auto', label: t.language.automatic, icon: <Icon name="globe" size={16} /> },
           // Each language is named in itself, so it can be found from the other one.
-          { value: 'en', label: 'English' },
-          { value: 'sv', label: 'Svenska' },
+          { value: 'en', label: 'English', icon: <Flag country="gb" /> },
+          { value: 'sv', label: 'Svenska', icon: <Flag country="se" /> },
         ]}
       />
       <p className="mt-2 text-sm text-muted">{t.language.note}</p>
@@ -159,15 +180,15 @@ function ThemePicker() {
   const choice = useTheme((s) => s.choice)
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.theme.title}</h2>
+      <Heading icon="auto">{t.theme.title}</Heading>
       <Segmented<ThemeChoice>
         label={t.theme.title}
         value={choice}
         onChange={setThemeChoice}
         options={[
-          { value: 'auto', label: t.language.automatic },
-          { value: 'light', label: t.theme.light },
-          { value: 'dark', label: t.theme.dark },
+          { value: 'auto', label: t.language.automatic, icon: <Icon name="auto" size={16} /> },
+          { value: 'light', label: t.theme.light, icon: <Icon name="sun" size={16} /> },
+          { value: 'dark', label: t.theme.dark, icon: <Icon name="moon" size={16} /> },
         ]}
       />
       <p className="mt-2 text-sm text-muted">{t.theme.note}</p>
@@ -180,7 +201,7 @@ function ScreenSetting() {
   const on = useKeepAwake((s) => s.on)
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.screen.title}</h2>
+      <Heading icon="screen">{t.screen.title}</Heading>
       <label className="flex items-center gap-3">
         <input type="checkbox" className="h-5 w-5 accent-(--accent)" checked={on} onChange={(e) => setKeepAwake(e.target.checked)} />
         <span>
@@ -229,7 +250,7 @@ function DeleteAccount() {
 
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.account.deleteTitle}</h2>
+      <Heading icon="trash">{t.account.deleteTitle}</Heading>
       <p className="text-muted">{t.account.deleteNote}</p>
       <label className="mt-3 flex items-center gap-3">
         <input type="checkbox" className="h-5 w-5 accent-(--accent)" checked={keepCopy} onChange={(e) => setKeepCopy(e.target.checked)} />
@@ -237,13 +258,15 @@ function DeleteAccount() {
       </label>
       {asking ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="destructive" onClick={run}>
+          <Button variant="destructive" className={withIcon} onClick={run}>
+            <Icon name="trash" size={18} />
             {t.account.deleteConfirm}
           </Button>
           <Button onClick={() => setAsking(false)}>{t.common.cancel}</Button>
         </div>
       ) : (
-        <Button variant="destructive" className="mt-3" disabled={busy} onClick={() => setAsking(true)}>
+        <Button variant="destructive" className={`mt-3 ${withIcon}`} disabled={busy} onClick={() => setAsking(true)}>
+          <Icon name="trash" size={18} />
           {t.account.delete}
         </Button>
       )}
@@ -270,24 +293,27 @@ function ClearDevice() {
 
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.account.clearTitle}</h2>
+      <Heading icon="trash">{t.account.clearTitle}</Heading>
       <p className="text-muted">{t.account.clearNote(players, sessions)}</p>
       {asking ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="destructive"
+            className={withIcon}
             onClick={() => {
               localRepo.clear()
               setAsking(false)
               setCleared(true)
             }}
           >
+            <Icon name="trash" size={18} />
             {t.account.clearConfirm}
           </Button>
           <Button onClick={() => setAsking(false)}>{t.common.cancel}</Button>
         </div>
       ) : (
-        <Button variant="destructive" className="mt-3" onClick={() => setAsking(true)}>
+        <Button variant="destructive" className={`mt-3 ${withIcon}`} onClick={() => setAsking(true)}>
+          <Icon name="trash" size={18} />
           {t.account.clear}
         </Button>
       )}
@@ -340,14 +366,18 @@ function Backup() {
 
   return (
     <>
-      <h2 className="mt-8 mb-2 font-semibold">{t.backup.title}</h2>
+      <Heading icon="download">{t.backup.title}</Heading>
       <p className="text-muted">{user ? t.backup.noteAccount : t.backup.noteDevice}</p>
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" tabIndex={-1} aria-hidden onChange={pick} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={download} disabled={players.length + sessions.length === 0}>
+        <Button className={withIcon} onClick={download} disabled={players.length + sessions.length === 0}>
+          <Icon name="download" size={18} />
           {t.backup.export}
         </Button>
-        <Button onClick={() => fileRef.current?.click()}>{t.backup.import}</Button>
+        <Button className={withIcon} onClick={() => fileRef.current?.click()}>
+          <Icon name="upload" size={18} />
+          {t.backup.import}
+        </Button>
       </div>
       <p className="mt-2 text-sm text-muted">{t.backup.importNote}</p>
       {result && (
