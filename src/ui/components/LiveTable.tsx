@@ -63,7 +63,7 @@ export function LiveTable({ session, person, wide }: Props) {
             )}
             <div
               className={`absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl bg-surface text-center text-text shadow-md ring-1 ring-black/10 ${
-                wide ? 'max-w-36 px-3 pt-1.5 pb-1' : 'max-w-22 px-2 pt-1 pb-0.5'
+                wide ? 'px-3 pt-1.5 pb-1' : 'px-2 pt-1 pb-0.5'
               }`}
               style={onEllipse(angle, seatX, seatY)}
             >
@@ -73,7 +73,9 @@ export function LiveTable({ session, person, wide }: Props) {
                 </span>
               )}
               <Avatar name={p.name} avatar={p.avatar} size={wide ? 44 : 28} />
-              <span className={`max-w-full truncate font-semibold ${wide ? 'mt-0.5 text-base' : 'text-sm'}`}>{p.name}</span>
+              {/* Never cut off: names are at most 12 characters, so the seat grows to fit instead.
+                  Truncating clipped short names such as "Erik" in some browsers. */}
+              <span className={`font-semibold whitespace-nowrap ${wide ? 'mt-0.5 text-base' : 'text-sm'}`}>{p.name}</span>
               <span className={`tabular leading-tight font-bold ${wide ? 'text-xl' : 'text-xs'} ${balance > 0 ? 'text-good' : balance < 0 ? 'text-bad' : 'text-muted'}`}>
                 {fmtSigned(balance)}
               </span>

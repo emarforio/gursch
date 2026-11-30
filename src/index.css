@@ -98,6 +98,15 @@
   }
 }
 
+/* Tailwind's truncate clips at the end of the text, and in some fonts the last letter of a bold name, such as an
+   x or a k, reaches a little past it, so "Felix" lost part of its x. This keeps room for it inside the clip.
+   It is in the base layer so that an element's own padding classes still win. */
+@layer base {
+  .truncate {
+    padding-inline-end: 0.15em;
+  }
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
