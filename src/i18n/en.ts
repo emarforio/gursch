@@ -346,6 +346,7 @@ export const en = {
     pickMore: 'Pick more cards',
     newCard: 'new',
     newTag: 'New',
+    sound: 'Sound',
     soundOn: 'Sound on',
     soundOff: 'Sound off',
     startTrick: 'Start the trick with one card, or a set of the same value.',

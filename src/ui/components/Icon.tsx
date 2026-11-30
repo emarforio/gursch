@@ -21,6 +21,19 @@ const paths = {
       <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  soundOn: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </>
+  ),
+  soundOff: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4V5z" />
+      <path d="M16 9l6 6M22 9l-6 6" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   back: <path d="M15 18l-6-6 6-6" />,
   forward: <path d="M9 18l6-6-6-6" />,

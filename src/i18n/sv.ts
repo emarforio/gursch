@@ -335,6 +335,7 @@ export const sv: Dictionary = {
     pickMore: 'Välj fler kort',
     newCard: 'nytt',
     newTag: 'Ny',
+    sound: 'Ljud',
     soundOn: 'Ljud på',
     soundOff: 'Ljud av',
     startTrick: 'Spela ut ett kort, eller en kombination av samma valör.',

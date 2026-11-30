@@ -12,6 +12,7 @@ import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
+import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
@@ -245,8 +246,15 @@ export function Table(props: Props) {
           <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
           <p className="mt-1 text-sm text-muted">{t.play.cardsLeft(game.cardsLeft)}</p>
         </div>
-        <Button size="sm" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>
-          {soundOn ? t.play.soundOn : t.play.soundOff}
+        <Button
+          size="sm"
+          className="grid w-9 shrink-0 place-items-center px-0"
+          aria-label={t.play.sound}
+          aria-pressed={soundOn}
+          title={soundOn ? t.play.soundOn : t.play.soundOff}
+          onClick={() => setSoundOn(!soundOn)}
+        >
+          <Icon name={soundOn ? 'soundOn' : 'soundOff'} size={18} className={soundOn ? '' : 'text-muted'} />
         </Button>
       </div>
 
