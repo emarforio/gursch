@@ -453,6 +453,7 @@ export const en = {
     notFound: 'Session not found',
     backToHistory: 'Back to history',
     backToGame: 'Back to the game',
+    openTable: 'Open the game table',
     stats: 'Stats for this session',
     settingsNote: 'Changes apply to the coming rounds. Rounds already played keep their amounts.',
     fixFormula: 'Fix the formula before saving the next round.',

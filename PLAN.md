@@ -119,6 +119,7 @@ type Session = {
   players: Pick<Player, 'id' | 'name' | 'avatar'>[]   // snapshot, so viewers and old sessions render without the player list
   seats: string[]                     // current seating
   dealOverride?: number               // manual override of the suggested next deal
+  lobby?: string                      // code of the online lobby, for a game played online
   rounds: Round[]
 }
 ```
@@ -185,7 +186,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 1. **Home** — resume the current session, start a new one, links to history, players, stats, rules.
 2. **New session** — pick players from saved ones or add new, arrange the seating order clockwise, adjust config. Defaults come from the last session.
 3. **Round entry** — the main screen, described below.
-4. **Session view** — score table per round, running balances, charts, edit or delete a round, change seating or players between rounds, change formula, share, end session.
+4. **Session view** — score table per round, running balances, charts, edit or delete a round, change seating or players between rounds, change formula, share, end session. A game played online shows "Open the game table" while it is in progress, which goes back to its lobby, and leaves out the deal, money and player settings, which belong to the lobby.
 5. **History** — list of past sessions, opening the same session view read-only.
 6. **Stats** — per session, all-time, and per player.
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.

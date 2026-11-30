@@ -36,6 +36,8 @@ export function SessionPage() {
   const isCurrent = settings.currentSessionId === session.id && !ended
   const otherRunning = sessions.some((s) => s.id === settings.currentSessionId && s.id !== session.id && !s.endedAt)
   const rounds = session.rounds.length
+  // An online game is run by its lobby: the deal, the money and the players are changed there, not here.
+  const online = session.lobby !== undefined
 
   function setConfig(config: SessionConfig) {
     repo.saveSession({ ...session!, config })
@@ -70,6 +72,15 @@ export function SessionPage() {
         {fmtDate(session.createdAt)} · {t.common.rounds(rounds)} · {ended ? t.common.ended : t.common.inProgress}
       </p>
 
+      {online && !ended && (
+        <Link
+          to={`/lobby/${session.lobby}`}
+          className="mt-4 flex h-11 items-center justify-center rounded-lg bg-accent font-medium text-accent-text"
+        >
+          {t.session.openTable}
+        </Link>
+      )}
+
       {isCurrent && (
         <Link to="/" className="mt-4 flex h-11 items-center justify-center rounded-lg bg-accent font-medium text-accent-text">
           {t.session.backToGame}
@@ -93,7 +104,7 @@ export function SessionPage() {
 
       <SharePanel session={session} />
 
-      {!ended && (
+      {!ended && !online && (
         <details className="mt-6 rounded-xl bg-surface">
           <summary className="cursor-pointer px-3 py-3 font-semibold">{t.common.dealAndMoney}</summary>
           <div className="border-t border-line px-3 py-4">
@@ -107,7 +118,7 @@ export function SessionPage() {
       )}
 
       <div className="mt-6 flex flex-wrap gap-2">
-        {!ended && (
+        {!ended && !online && (
           <Link to={`/session/${session.id}/seating`} className="flex h-9 items-center rounded-lg bg-sunken px-3 text-sm font-medium">
             {t.session.changePlayers}
           </Link>

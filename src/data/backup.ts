@@ -93,6 +93,7 @@ function sessionOf(v: unknown): Session {
   check(isObject(v) && isText(v.id) && v.id !== '' && isText(v.name) && isNumber(v.createdAt) && isIds(v.seats))
   check(v.endedAt === undefined || isNumber(v.endedAt))
   check(v.dealOverride === undefined || isNumber(v.dealOverride))
+  check(v.lobby === undefined || isText(v.lobby))
   return {
     id: v.id,
     name: v.name,
@@ -103,6 +104,7 @@ function sessionOf(v: unknown): Session {
     players: list(v.players).map(sessionPlayerOf),
     seats: v.seats,
     ...(v.dealOverride === undefined ? {} : { dealOverride: v.dealOverride }),
+    ...(v.lobby === undefined ? {} : { lobby: v.lobby }),
     rounds: list(v.rounds).map(roundOf),
   }
 }

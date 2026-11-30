@@ -91,6 +91,7 @@ export function useLobby(code: string) {
   }, [online, code, uid, seated])
 
   // The host keeps the game in their own history too: the account when signed in, the device otherwise.
+  // It remembers the lobby, so that a game in progress can be opened again from the history.
   const saved = useRef('')
   const session = isHost ? lobby?.session : null
   useEffect(() => {
@@ -98,8 +99,8 @@ export function useLobby(code: string) {
     const text = JSON.stringify(session)
     if (text === saved.current) return
     saved.current = text
-    useStore.getState().repo.saveSession(session)
-  }, [session])
+    useStore.getState().repo.saveSession({ ...session, lobby: code })
+  }, [session, code])
 
   /** Sends an operation. Resolves to true when the server carried it out. */
   async function request(op: LobbyOp): Promise<boolean> {

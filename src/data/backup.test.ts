@@ -29,6 +29,7 @@ const session: Session = {
     { id: 'b', name: 'Bo' },
   ],
   seats: ['a', 'b'],
+  lobby: 'abc123',
   rounds: [round],
 }
 
