@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Failure } from '../../data/failure'
 import { isWeakHand, sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
-import { maxOpenTrade } from '../../domain/game/engine'
+import { awaiting, fromSeat, maxOpenTrade } from '../../domain/game/engine'
 import type { Action, PublicGame } from '../../domain/game/engine'
 import type { Lobby, LobbyProblem } from '../../domain/game/lobby'
 import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
@@ -14,6 +14,7 @@ import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
 import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
+import { MoneyChart, Standings } from '../components/SessionStats'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
 import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
@@ -41,6 +42,32 @@ type Props = {
   endGame: () => void
 }
 
+/** Seconds after a round ends before the next one can be dealt, so everyone sees the result. */
+const NEXT_ROUND_COOLDOWN = 5
+
+/**
+ * Whole seconds left of a countdown that starts whenever `key` becomes a new
+ * non-null value, such as the number of a round that has just ended. 0 when it
+ * has run out or there is nothing to count down. Only this device waits; the
+ * server does not enforce it.
+ */
+function useCooldown(key: string | null, seconds: number): number {
+  const [state, setState] = useState<{ key: string | null; left: number }>({ key: null, left: 0 })
+  // A new key starts the full countdown on this very render, so the button is never enabled for a moment.
+  if (state.key !== key) setState({ key, left: key === null ? 0 : seconds })
+  useEffect(() => {
+    if (key === null) return
+    const end = Date.now() + seconds * 1000
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setState((s) => (s.key === key ? { key, left } : s))
+      if (left === 0) clearInterval(timer)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [key, seconds])
+  return state.key === key ? state.left : key === null ? 0 : seconds
+}
+
 const toggle = (list: Card[], card: Card) => (list.includes(card) ? list.filter((c) => c !== card) : [...list, card])
 
 /** The game as one player sees it: everyone's public cards, the prompt, and their own hand with what they can do. */
@@ -56,6 +83,7 @@ export function Table(props: Props) {
 
   useWakeLock(true)
   useTableSounds(lobby, game, me, props.hand)
+  const cooldown = useCooldown(game.phase === 'over' ? `${lobby.round}` : null, NEXT_ROUND_COOLDOWN)
 
   // A new step of the game starts with nothing selected.
   const step = `${lobby.round}:${game.phase}:${trick?.turnId}:${hand?.join()}`
@@ -65,6 +93,7 @@ export function Table(props: Props) {
     setSuggesting(false)
   }, [step])
 
+  const person = (id: string) => ({ id, name: nameOf(id) })
   const names = (ids: string[]) => ids.map((id) => (id === me ? t.play.you : nameOf(id))).join(', ')
   const waitingFor = (done: string[]) => t.play.waitingFor(names(game.seats.filter((id) => !done.includes(id))))
   const card = (c: Card) => t.common.card(valueOf(c))
@@ -112,7 +141,13 @@ export function Table(props: Props) {
 
     case 'firstDiscard': {
       const n = game.tradeCount ?? 0
-      prompt = me && !chosen ? t.play.pickDiscard(n) : waitingFor(game.chosen)
+      // New cards are dealt in seat order from the starter, so a player who has thrown theirs may wait for those before them.
+      const order = fromSeat(game.seats, game.leaderId)
+      const before = me ? order.slice(0, Math.max(order.indexOf(me), 0)) : []
+      const holdingUp = before.filter((id) => !game.chosen.includes(id))
+      if (me && !chosen) prompt = t.play.pickDiscard(n)
+      else if (me && !(game.dealt ?? []).includes(me) && holdingUp.length > 0) prompt = t.play.waitingDeal(names(holdingUp))
+      else prompt = waitingFor(game.chosen)
       if (me) {
         pickHand = !chosen
         actions = (
@@ -128,18 +163,24 @@ export function Table(props: Props) {
     case 'openTrade': {
       const ready = me !== null && game.ready.includes(me)
       const single = game.cardsDealt === 1
-      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : t.play.openPrompt
+      const vetoed = game.vetoedBy ?? null
+      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(vetoed === me ? t.play.you : nameOf(vetoed)) : t.play.openPrompt
       const max = maxOpenTrade(game)
+      const canSuggest = !vetoed && max > (game.suggested ?? []).filter((n) => n <= max).length
       if (me) {
         actions = suggesting ? (
           <div>
             <p className="mb-2 text-sm text-muted">{t.play.openHowMany}</p>
             <div className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-                <Button key={n} className="tabular px-0 text-lg" disabled={busy} onClick={() => submit({ type: 'propose', count: n })}>
-                  {n}
-                </Button>
-              ))}
+              {/* Each number of cards can be suggested once until a trade is made. */}
+              {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
+                const done = (game.suggested ?? []).includes(n)
+                return (
+                  <Button key={n} className={`tabular px-0 text-lg ${done ? 'line-through' : ''}`} disabled={busy || done} onClick={() => submit({ type: 'propose', count: n })}>
+                    {n}
+                  </Button>
+                )
+              })}
             </div>
             <Button variant="quiet" className="mt-2 w-full" onClick={() => setSuggesting(false)}>
               {t.common.cancel}
@@ -151,12 +192,19 @@ export function Table(props: Props) {
               <Icon name="check" />
               {t.play.ready}
             </Button>
-            {/* A single card cannot be traded, so that round has no open trade at all. */}
+            {/* A single card cannot be traded, so that round has no open trade at all.
+                Once ready, a player can veto open trades for the rest of the round. */}
             {!single && (
-              <Button className={`${withIcon} w-full`} disabled={busy || max === 0} onClick={() => setSuggesting(true)}>
-                <Icon name="trade" size={18} />
-                {t.play.suggestOpen}
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button className={`${withIcon} px-2`} disabled={busy || !canSuggest} onClick={() => setSuggesting(true)}>
+                  <Icon name="trade" size={18} />
+                  {t.play.suggestOpen}
+                </Button>
+                <Button className={`${withIcon} px-2`} disabled={busy || !ready || vetoed !== null} onClick={() => submit({ type: 'veto' })}>
+                  <Icon name="block" size={18} />
+                  {t.play.veto}
+                </Button>
+              </div>
             )}
           </div>
         )
@@ -230,10 +278,11 @@ export function Table(props: Props) {
     case 'over': {
       prompt = t.play.roundOver
       // Anyone at the table can deal the next round; if several press it, it is dealt once.
+      // Not until a few seconds have passed, so everyone gets to see how the round ended.
       actions = me ? (
-        <Button variant="primary" className={big} disabled={busy || !recorded} onClick={props.nextRound}>
+        <Button variant="primary" className={big} disabled={busy || !recorded || cooldown > 0} onClick={props.nextRound}>
           <Icon name="redeal" />
-          {t.play.playAnother}
+          {cooldown > 0 ? t.play.playAnotherIn(cooldown) : t.play.playAnother}
         </Button>
       ) : (
         <p className="flex h-13 items-center text-muted">{t.play.waitingNextAnyone}</p>
@@ -242,8 +291,10 @@ export function Table(props: Props) {
     }
   }
 
-  const offered = game.phase === 'openTake' && me ? (game.open?.offered[me] ?? []) : []
+  // Once picked, the trade is made at once, so the cards are no longer on offer.
+  const offered = game.phase === 'openTake' && me && !chosen ? sortCards(game.open?.offered[me] ?? []) : []
   const myTurn = me !== null && turnOf(game) === me
+  const waiting = waitingKey(lobby, game, me)
   // During your turn in a trick, the cards that cannot be part of any allowed play are not tappable.
   const playable = useMemo(() => {
     if (game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
@@ -256,7 +307,7 @@ export function Table(props: Props) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
-          <p className="mt-1 text-sm text-muted">{t.play.cardsLeft(game.cardsLeft)}</p>
+          <p className="mt-1 text-sm text-muted">{t.play.piles(game.deckSize ?? game.cardsLeft, game.discardSize ?? 0)}</p>
         </div>
         <Button
           size="sm"
@@ -270,7 +321,7 @@ export function Table(props: Props) {
         </Button>
       </div>
 
-      <PokerTable game={game} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
+      <PokerTable game={game} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
       <Notices game={game} t={t} nameOf={nameOf} card={card} />
 
@@ -281,12 +332,17 @@ export function Table(props: Props) {
         </p>
       )}
 
+      {/* The same as people watching see: standings and the money chart, then round by round. */}
       {session && session.rounds.length > 0 && (
         <>
+          <div className="mt-6 flex flex-col gap-4">
+            <Standings session={session} person={person} />
+            <MoneyChart session={session} person={person} />
+          </div>
           <h2 className="mt-6 mb-2 font-semibold">{t.common.scores}</h2>
-          <ScoreTable session={session} person={(id) => ({ id, name: nameOf(id) })} />
+          <ScoreTable session={session} person={person} />
           <h2 className="mt-6 mb-2 font-semibold">{t.common.settleUp}</h2>
-          <SettleUp session={session} person={(id) => ({ id, name: nameOf(id) })} />
+          <SettleUp session={session} person={person} />
         </>
       )}
       {isHost && (
@@ -298,9 +354,10 @@ export function Table(props: Props) {
       <BottomBar>
         {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
         <div className="mb-1 min-h-12" role="status">
-          {myTurn ? (
-            <p key={`${lobby.round}:${game.tricks.length}:${trick?.turnId}`} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
-              <span className="font-bold">{t.play.yourTurn}</span> {prompt}
+          {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
+          {waiting ? (
+            <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
+              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} {prompt}
             </p>
           ) : (
             <p className="font-medium">{busy ? t.play.sending : prompt}</p>
@@ -352,7 +409,7 @@ export function Table(props: Props) {
 
 type NoticeProps = { game: PublicGame; t: Dictionary; nameOf: (uid: string) => string; card: (c: Card) => string }
 
-/** What happened that everyone should know: how the leader was picked, thrown hands, a refused trade, the last trick. */
+/** What happened that everyone should know: how the leader was picked and thrown hands. Trade votes are shown at the seats. */
 function Notices({ game, t, nameOf, card }: NoticeProps) {
   const lines: string[] = []
   const beforePlay = game.phase !== 'play' && game.phase !== 'over'
@@ -361,7 +418,6 @@ function Notices({ game, t, nameOf, card }: NoticeProps) {
     lines.push(t.play.leaderDraws(draws.join('; ')))
   }
   if (beforePlay) for (const x of game.thrown) lines.push(t.play.threw(nameOf(x.playerId), cardList(x.cards, t.common.card)))
-  if (game.phase === 'openTrade' && game.refusedBy) lines.push(t.play.refused(nameOf(game.refusedBy)))
   if (lines.length === 0) return null
   return (
     <div className="mt-3 space-y-1.5">
@@ -375,23 +431,37 @@ function Notices({ game, t, nameOf, card }: NoticeProps) {
 }
 
 /**
+ * While the game is waiting for this player, a key for the step it is waiting
+ * at, so a new step can be told from the same one; null otherwise. Within a
+ * step the key stays the same while the others act.
+ */
+function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string | null {
+  if (!me || !awaiting(game).includes(me)) return null
+  return `${lobby.round}:${game.phase}:${game.tricks.length}`
+}
+
+/**
  * Sounds for what happens at the table: a whoosh when cards are dealt or
- * traded into this hand, a snap when cards are played, and a ping when the
- * game starts waiting for this player.
+ * traded into this hand, a snap when cards are played or discarded, and a ping when the
+ * game starts waiting for this player: their turn in a trick, the first trade
+ * to choose or discard for, an open trade to agree to or take from, or saying
+ * they are ready to play.
  */
 function useTableSounds(lobby: Lobby, game: PublicGame, me: string | null, hand: Card[] | null) {
-  const prev = useRef<{ round: number; hand: Card[] | null; played: number; turn: string | null } | null>(null)
+  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; waiting: string | null } | null>(null)
   const played = game.tricks.reduce((n, t) => n + Object.values(t.plays).flat().length, 0) + (game.trick ? Object.values(game.trick.plays).flat().length : 0)
-  const turn = turnOf(game)
+  const waiting = waitingKey(lobby, game, me)
+  const discarded = game.discardSize ?? 0
   useEffect(() => {
     const before = prev.current
-    prev.current = { round: lobby.round, hand, played, turn }
+    prev.current = { hand, played, discarded, waiting }
     // Nothing on the first render: opening the page is not an event.
     if (!before) return
     // New cards in the hand: a new deal or a trade. The lobby and the hand arrive separately, so only the hand counts.
     const got = hand ? hand.filter((c) => !(before.hand ?? []).includes(c)).length : 0
     if (got > 0) playDeal(got)
-    else if (played > before.played) playCard()
-    if (me && turn === me && (before.turn !== me || lobby.round !== before.round)) playTurn()
-  }, [lobby.round, hand, played, turn, me])
+    // Cards played, or thrown on the discard pile in a trade.
+    else if (played > before.played || discarded > before.discarded) playCard()
+    if (waiting && waiting !== before.waiting) playTurn()
+  }, [hand, played, discarded, waiting])
 }

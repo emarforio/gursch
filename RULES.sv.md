@@ -142,19 +142,21 @@ där `max_score` är förlorarens poäng och `min_score` är vinnarens poäng. I
 
 Appen kan dela ut och sköta spelet när alla spelar på sin egen enhet. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens enhet, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
 
-Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när det är din tur (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
+Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när den väntar på dig, till exempel när det är din tur eller när du ska välja ett byte (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
 
-Korten som alla spelar ligger kvar på bordet framför dem. Tryck på en spelare för att se allt den har spelat i rundan.
+Korten som alla spelar ligger kvar på bordet framför dem, lägst först. Tryck på en spelare för att se allt den har spelat i rundan. Varje spelares saldo visas vid namnet, och ställningen, pengadiagrammet och poängen finns under bordet.
 
-Byten görs så fort det går: i det första bytet hamnar dina kort i slänghögen så fort du har valt dem, och du får nya när alla före dig, räknat från den som börjar, har bytt. I ett öppet byte görs ditt byte så fort du har valt. Slänghögen blandas till en ny lek först när leken är slut.
+När alla har något att göra samtidigt, till exempel trycka på ”Redo att spela”, är varje spelare märkt med om de har gjort det. Byten görs så fort det går: i det första bytet hamnar dina kort i slänghögen så fort du har valt dem, och du får nya när alla före dig, räknat från den som börjar, har bytt. I ett öppet byte görs ditt byte så fort du har valt. Leken och slänghögen ligger mitt på bordet. Slänghögen blandas till en ny lek först när leken är slut.
 
 Där reglerna ovan lämnar något öppet spelar appen så här:
 
 - **Slänga en svag hand** går bara medan den som börjar bestämmer det första bytet. Det går alltså inte i rundor med ett eller två kort. Den nya handen har inget uppvänt kort.
-- **Öppna byten** kan föreslås av vem som helst, ett i taget, tills alla har tryckt på ”Redo att spela”. Varje antal kort kan bara föreslås en gång tills ett öppet byte har gjorts. Ett öppet byte kan vara högst lika många kort som man har på handen. Om ett föreslaget byte nekas är den som var redo fortfarande redo.
+- **Öppna byten** kan föreslås av vem som helst, ett i taget, tills alla har tryckt på ”Redo att spela”. Varje antal kort kan bara föreslås en gång tills ett öppet byte har gjorts. Ett öppet byte kan vara högst lika många kort som man har på handen. Om ett föreslaget byte nekas är den som var redo fortfarande redo. Den som föreslog ett byte är markerad vid bordet, och alla som säger ja eller nej får en tumme upp eller ner en kort stund.
 - **Stoppa öppna byten:** när du är redo kan du stoppa öppna byten, och sedan kan inga fler föreslås den rundan.
 - **När leken tar slut** blandas slänghögen och blir den nya leken.
-- **Det uppvända kortet från given** visas vid spelarens namn bara tills det första bytet är bestämt (med två kort var, tills spelet börjar). Sedan får man komma ihåg det.
+- **Efter en runda** dröjer det några sekunder innan nästa kan delas ut, så att alla ser hur den slutade.
+- **Det uppvända kortet från given** ligger på bordet framför varje spelare bara tills det första bytet är bestämt (med två kort var, tills ett öppet byte görs eller spelet börjar). Sedan får man komma ihåg det.
+- **Efter ett öppet byte** ligger korten som varje spelare tog framför dem, märkta med hur många de tog, eller inget, tills nästa öppna byte föreslås eller spelet börjar.
 - **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort från varje spelare.
 - **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.
 - **Ett påfyllnadskort** som är lika med eller slår ribban leder sticket, och dess valör blir den nya ribban. En spelare som redan är ute ur sticket måste ändå följa regeln men kan inte vinna det.

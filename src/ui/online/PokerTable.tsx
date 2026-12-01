@@ -1,17 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { sortCards } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
 import type { Trick } from '../../domain/game/trick'
 import { resolveRound } from '../../domain/scoring'
+import { sessionTotals } from '../../domain/session'
+import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
+import type { Dictionary } from '../../i18n'
 import { Felt, onEllipse as at, seatAngle } from '../components/Felt'
 import { Icon } from '../components/Icon'
+import { fmtSigned } from '../format'
 import { CardFace, CardTag } from './CardFace'
 import type { CardSize } from './CardFace'
 
 type Props = {
   game: PublicGame
+  /** The scores so far, for each player's balance. */
+  session: Session | null
   /** This player's id when seated, so they sit at the bottom. Null for someone watching. */
   me: string | null
   nameOf: (uid: string) => string
@@ -34,14 +41,92 @@ function starterOf(game: PublicGame): string | null {
 /** The face-up cards of the deal, while they are still shown. */
 const faceUpOf = (game: PublicGame, id: string): Card | undefined => (game.phase === 'over' ? undefined : game.faceUp?.[id])
 
+/** The cards a player took in an open trade, once they have picked, until the next one is suggested or play starts. */
+function takenOf(game: PublicGame, id: string): Card[] | undefined {
+  if (game.phase === 'openTake') return game.open?.taken?.[id]
+  if (game.phase === 'openTrade') return game.lastOpen?.taken[id]
+  return undefined
+}
+
+/**
+ * The cards lying on the felt in front of a player, lowest first: the cards
+ * dealt face up to them in an open trade, the ones they took from it, their
+ * cards in the trick, or the face-up card of the deal.
+ */
+function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[] {
+  const taken = takenOf(game, id)
+  if (!taken && game.phase === 'openTake') return sortCards(game.open?.offered[id] ?? [])
+  if (taken) return sortCards(taken)
+  const played = shown?.plays[id] ?? []
+  if (played.length > 0) return sortCards(played)
+  const faceUp = faceUpOf(game, id)
+  return faceUp === undefined ? [] : [faceUp]
+}
+
+type Status = { kind: 'todo' | 'wait' | 'done'; label: string }
+
+type Vote = 'up' | 'down'
+
+/** How long a thumb up or down stays by a player who has just agreed to or refused an open trade. */
+const VOTE_SHOWN_MS = 2000
+
+/**
+ * Players who have just agreed to (up) or refused (down) a suggested open
+ * trade, each shown for a moment. Worked out from how the game changes, so
+ * opening the page shows nothing.
+ */
+function useVotes(game: PublicGame): Record<string, Vote> {
+  const prev = useRef<PublicGame | null>(null)
+  const count = useRef(0)
+  const [votes, setVotes] = useState<Record<string, { vote: Vote; n: number }>>({})
+  useEffect(() => {
+    const before = prev.current
+    prev.current = game
+    if (!before) return
+    const found: Record<string, Vote> = {}
+    const was = before.open?.accepted ?? []
+    // The one who suggests it agrees by suggesting; their seat shows the suggestion instead.
+    if (game.open) for (const id of game.open.accepted) if (!was.includes(id) && id !== game.open.proposerId) found[id] = 'up'
+    if (game.refusedBy && game.refusedBy !== before.refusedBy) found[game.refusedBy] = 'down'
+    if (Object.keys(found).length === 0) return
+    const n = ++count.current
+    setVotes((v) => ({ ...v, ...Object.fromEntries(Object.entries(found).map(([id, vote]) => [id, { vote, n }])) }))
+    // Not cleared when the game changes again, or a quick next move would leave the thumb up for good.
+    setTimeout(() => setVotes((v) => Object.fromEntries(Object.entries(v).filter(([, x]) => x.n !== n))), VOTE_SHOWN_MS)
+  }, [game])
+  return Object.fromEntries(Object.entries(votes).map(([id, x]) => [id, x.vote]))
+}
+
+/**
+ * Where a player is in a step that everyone takes at once: still to choose,
+ * agree or say they are ready, or done. Null outside those steps.
+ */
+function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
+  const chosen = game.chosen.includes(id)
+  switch (game.phase) {
+    case 'firstDiscard':
+      if ((game.dealt ?? []).includes(id)) return { kind: 'done', label: t.play.statusTraded }
+      return chosen ? { kind: 'wait', label: t.play.statusWaitingCards } : { kind: 'todo', label: t.play.statusChoosing }
+    case 'openTrade':
+      return game.ready.includes(id) ? { kind: 'done', label: t.play.statusReady } : { kind: 'todo', label: t.play.statusNotReady }
+    case 'openVote':
+      return game.open?.accepted.includes(id) ? { kind: 'done', label: t.play.statusAgreed } : { kind: 'todo', label: t.play.statusDeciding }
+    case 'openTake':
+      return chosen ? { kind: 'done', label: t.play.statusTraded } : { kind: 'todo', label: t.play.statusChoosing }
+    default:
+      return null
+  }
+}
+
 /**
  * The players seated round a card table, clockwise, with this player at the
- * bottom. The cards each player puts into a trick lie on the felt in front of
- * them. Between tricks the last trick stays on the table, faded except for the
- * cards that took it, until the next card is played. Tapping a player shows
+ * bottom, each with their balance. The cards each player puts into a trick lie
+ * on the felt in front of them. Between tricks the last trick stays on the
+ * table, with the cards that took it outlined, until the next card is played.
+ * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ game, session, me, nameOf, emojiOf }: Props) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
@@ -54,10 +139,11 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
   const between = current !== null && current.required === 0
   // The cards on the table: the trick being played, or the one just finished.
   const shown = game.phase === 'over' || between ? game.lastTrick : current
-  const faded = between
   const turn = turnOf(game)
   const seatAt = (i: number) => at(seatAngle(i, order.length), 36, 43)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
+  const totals = session ? sessionTotals(session) : {}
+  const votes = useVotes(game)
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
   const box = useRef<HTMLDivElement>(null)
@@ -84,7 +170,7 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
     <>
       <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md">
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
-        <Deck count={game.cardsLeft} label={t.play.cardsLeft(game.cardsLeft)} />
+        <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
         {/* Moves from seat to seat behind the name tags, so it is plain whose turn it is. */}
         {mark && (
@@ -99,26 +185,38 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
         {order.map((id, i) => {
           const angle = seatAngle(i, order.length)
           const name = id === me ? t.play.you : nameOf(id)
-          const offered = game.phase === 'openTake' ? (game.open?.offered[id] ?? []) : []
-          const played = shown?.plays[id] ?? []
-          const cards = offered.length > 0 ? offered : played
-          const took = shown?.holderId === id && played.length > 0
+          const cards = cardsInFront(game, shown, id)
+          const taken = takenOf(game, id)
+          // The outline marks the cards leading the trick, or the ones that took it.
+          const took = game.phase === 'play' && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
           return (
             <div key={id}>
-              {cards.length > 0 && (
+              {(cards.length > 0 || taken) && (
                 <button
                   type="button"
                   onClick={open}
                   aria-label={t.play.seatPlays(name)}
-                  className={`absolute flex -translate-x-1/2 -translate-y-1/2 rounded-md p-0.5 ${took && !faded && game.phase === 'play' ? 'ring-2 ring-amber-300' : ''}`}
+                  className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
                   style={at(angle, spotX, spotY)}
                 >
-                  {cards.map((c, k) => (
-                    <span key={c} className={k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''}>
-                      <CardFace card={c} size={size} dim={(faded && !took) || (current?.out.includes(id) ?? false)} />
+                  {/* What the player took in an open trade, so nobody misses whether they took anything. */}
+                  {taken && (
+                    <span
+                      className={`rounded-full px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap ${taken.length > 0 ? 'bg-amber-300 text-black' : 'bg-surface text-text ring-1 ring-black/15'}`}
+                    >
+                      {t.play.tookOpen(taken.length)}
                     </span>
-                  ))}
+                  )}
+                  {cards.length > 0 && (
+                    <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
+                      {cards.map((c, k) => (
+                        <span key={c} className={k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''}>
+                          <CardFace card={c} size={size} />
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </button>
               )}
               <Seat
@@ -126,6 +224,9 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
                 name={name}
                 emoji={emojiOf(id)}
                 game={game}
+                balance={session ? (totals[id]?.balance ?? 0) : null}
+                status={statusOf(game, id, t)}
+                vote={votes[id] ?? null}
                 result={outcome?.winnerId === id ? 'won' : outcome?.loserId === id ? 'lost' : null}
                 style={seatAt(i)}
                 onOpen={open}
@@ -140,15 +241,31 @@ export function PokerTable({ game, me, nameOf, emojiOf }: Props) {
   )
 }
 
-/** The face-down pile in the middle, with the number of cards left to draw. */
-function Deck({ count, label }: { count: number; label: string }) {
-  return (
-    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" role="img" aria-label={label}>
-      {count > 0 && (
-        <span className="flex h-12 w-9 items-center justify-center rounded-md bg-felt-edge text-sm font-bold text-felt-text shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)] ring-2 ring-card">
-          {count}
-        </span>
+/**
+ * The deck and the discard pile side by side in the middle, face down, each
+ * with the number of cards in it. The discard pile is only shuffled into a new
+ * deck once the deck runs out. An empty pile leaves an outline.
+ */
+function Piles({ deck, discard }: { deck: number; discard: number }) {
+  const t = useT()
+  const back = 'flex h-10 w-7.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
+  const empty = 'h-10 w-7.5 rounded-md border-2 border-dashed border-felt-text/40'
+  const pile = (count: number, label: string, tilt: string) => (
+    <span className="flex flex-col items-center gap-0.5" role="img" aria-label={`${label}: ${t.common.cards(count)}`}>
+      {count > 0 ? (
+        <span className={`${back} ${tilt} shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)]`}>{count}</span>
+      ) : (
+        <span className={empty} />
       )}
+      <span aria-hidden className="text-[9px] leading-none font-semibold text-felt-text uppercase">
+        {label}
+      </span>
+    </span>
+  )
+  return (
+    <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-2">
+      {pile(deck, t.play.deck, '')}
+      {pile(discard, t.play.discardPile, 'rotate-6')}
     </div>
   )
 }
@@ -158,6 +275,12 @@ type SeatProps = {
   name: string
   emoji: string
   game: PublicGame
+  /** The player's balance in the game so far, null when it is not known. */
+  balance: number | null
+  /** Where the player is in a step everyone takes at once. */
+  status: Status | null
+  /** Whether the player has just agreed to or refused an open trade. */
+  vote: Vote | null
   /** At the end of a round: whether this player won or lost it. */
   result: 'won' | 'lost' | null
   style: { left: string; top: string }
@@ -166,16 +289,20 @@ type SeatProps = {
 }
 
 /** A player's place at the table: avatar, name, cards in hand or score, and what everyone can see. */
-function Seat({ id, name, emoji, game, result, style, onOpen, seatRef }: SeatProps) {
+function Seat({ id, name, emoji, game, balance, status, vote, result, style, onOpen, seatRef }: SeatProps) {
   const t = useT()
   const trick = game.phase === 'play' ? game.trick : null
   const turn = turnOf(game) === id
   const started = trick !== null && trick.required > 0
   const score = game.phase === 'over' ? game.result?.scores[id] : undefined
-  const faceUp = faceUpOf(game, id)
+  // The open trade this player has suggested, while everyone votes on it.
+  const proposal = game.phase === 'openVote' && game.open?.proposerId === id ? game.open.count : null
+  const vetoed = game.phase === 'openTrade' && game.vetoedBy === id
+  const corner = 'absolute -top-3.5 -right-3.5 flex items-center rounded-full shadow-md'
   const out = started && trick.out.includes(id)
   const holds = started && trick.holderId === id
-  const pill = 'absolute rounded-full bg-amber-300 px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap text-black'
+  const pill = 'absolute rounded-full px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap'
+  const amber = 'bg-amber-300 text-black'
 
   return (
     <button
@@ -189,13 +316,34 @@ function Seat({ id, name, emoji, game, result, style, onOpen, seatRef }: SeatPro
       }`}
       style={style}
     >
-      {starterOf(game) === id && <span className={`${pill} -top-2.5`}>{t.play.starts}</span>}
+      {starterOf(game) === id && <span className={`${pill} ${amber} -top-2.5`}>{t.play.starts}</span>}
       {result && (
         <span aria-hidden className="absolute -top-4 -right-4 text-3xl leading-none drop-shadow">
           {result === 'won' ? '👑' : '😢'}
         </span>
       )}
       {result && <span className="sr-only">{result === 'won' ? t.play.wonRound : t.play.lostRound}</span>}
+      {/* "2 cards?": the open trade this player suggests. */}
+      {proposal !== null && (
+        <span className={`${corner} your-turn gap-0.5 bg-amber-300 px-1.5 py-0.5 text-sm font-bold text-black ring-2 ring-amber-500`} title={t.play.suggests(proposal)}>
+          <span aria-hidden className="tabular">{proposal}</span>
+          <Icon name="card" size={14} />
+          <span aria-hidden>?</span>
+          <span className="sr-only">{t.play.suggests(proposal)}</span>
+        </span>
+      )}
+      {vetoed && (
+        <span className={`${corner} bg-bad p-1 text-white`} title={t.play.vetoedMark}>
+          <Icon name="block" size={16} />
+          <span className="sr-only">{t.play.vetoedMark}</span>
+        </span>
+      )}
+      {vote && (
+        <span key={vote} className="your-turn absolute -top-4 -left-4 text-2xl leading-none drop-shadow" title={vote === 'up' ? t.play.agreed : t.play.refusedMark}>
+          <span aria-hidden>{vote === 'up' ? '👍' : '👎'}</span>
+          <span className="sr-only">{vote === 'up' ? t.play.agreed : t.play.refusedMark}</span>
+        </span>
+      )}
       {emoji && (
         <span aria-hidden className="text-xl leading-6">
           {emoji}
@@ -206,10 +354,23 @@ function Seat({ id, name, emoji, game, result, style, onOpen, seatRef }: SeatPro
       <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${turn ? '' : 'text-muted'}`}>
         {score !== undefined ? score : t.play.cardCount(game.handSizes[id] ?? 0)}
         {out && ` · ${t.play.out}`}
+        {/* The standing in the game so far, so nobody has to scroll for it. */}
+        {balance !== null && (
+          <>
+            {' · '}
+            <span className={`font-bold ${turn ? '' : balance > 0 ? 'text-good' : balance < 0 ? 'text-bad' : ''}`}>{fmtSigned(balance)}</span>
+          </>
+        )}
       </span>
-      {faceUp !== undefined && (
-        <span className="mt-0.5 flex justify-center">
-          <CardTag card={faceUp} />
+      {/* Who still has to choose, agree or say they are ready: amber and pulsing, so it is hard to miss. */}
+      {status && (
+        <span
+          className={`${pill} -bottom-2.5 ${
+            status.kind === 'todo' ? `${amber} ring-2 ring-amber-500 motion-safe:animate-pulse` : status.kind === 'wait' ? 'bg-sunken text-muted ring-1 ring-black/15' : 'bg-surface text-good ring-1 ring-good'
+          }`}
+        >
+          {status.kind === 'done' && '✓ '}
+          {status.label}
         </span>
       )}
       {turn && <span className="sr-only">{t.play.theirTurn}</span>}
@@ -251,7 +412,7 @@ function History({ id, name, game, onClose }: HistoryProps) {
               <li key={label} className="flex items-center gap-3 py-2">
                 <span className="w-20 shrink-0 text-sm text-muted">{label}</span>
                 <span className="flex flex-wrap gap-1">
-                  {(trick.plays[id] ?? []).map((c: Card) => (
+                  {sortCards(trick.plays[id] ?? []).map((c: Card) => (
                     <CardFace key={c} card={c} size="sm" />
                   ))}
                 </span>

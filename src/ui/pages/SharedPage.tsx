@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
-import { currentDeal, sessionTotals } from '../../domain/session'
-import { computeStats } from '../../domain/stats'
-import type { Session, SessionPlayer } from '../../domain/types'
+import { currentDeal } from '../../domain/session'
+import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
-import { Avatar } from '../components/Avatar'
-import { LineChart, seriesColor } from '../components/Charts'
 import { LiveTable } from '../components/LiveTable'
+import { MoneyChart, Standings } from '../components/SessionStats'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
-import { fmtMoney, fmtPercent, fmtSigned, peopleOf } from '../format'
+import { fmtMoney, peopleOf } from '../format'
 import { useWakeLock } from '../wakeLock'
 
 type State = { status: 'loading' } | { status: 'missing' } | { status: 'error' } | { status: 'ok'; session: Session }
@@ -101,8 +99,6 @@ function Spectate({ session }: { session: Session }) {
   const rounds = session.rounds.length
   const last = session.rounds.at(-1)
   const ended = session.endedAt !== undefined
-  const stats = computeStats([session])
-  const order = session.players.map((p) => p.id)
   const panel = 'rounded-xl bg-surface'
 
   return (
@@ -143,21 +139,7 @@ function Spectate({ session }: { session: Session }) {
             {rounds > 0 && (
               // Takes the height the standings leave, and is left out when that is too little for a chart.
               <div className="wall:min-h-0 wall:flex-1 wall:[container-type:size]">
-                <div className={`${panel} flex flex-col p-3 wall:h-full [@container_(max-height:16rem)]:hidden`}>
-                  <h2 className="mb-2 font-semibold">{t.common.moneyOverTime}</h2>
-                  <LineChart
-                    fill={wall}
-                    series={stats.timeline.ids.map((pid) => {
-                      let value = 0
-                      return {
-                        id: pid,
-                        name: person(pid).name,
-                        color: seriesColor(order.indexOf(pid)),
-                        values: [0, ...stats.timeline.points.map((p) => (value = p[pid] ?? value))],
-                      }
-                    })}
-                  />
-                </div>
+                <MoneyChart session={session} person={person} fill={wall} className="wall:h-full [@container_(max-height:16rem)]:hidden" />
               </div>
             )}
           </div>
@@ -177,77 +159,5 @@ function Spectate({ session }: { session: Session }) {
         )}
       </div>
     </section>
-  )
-}
-
-/** Everyone in the session, best balance first, with wins, losses and how often they won. */
-function Standings({ session, person }: { session: Session; person: (id: string) => SessionPlayer }) {
-  const t = useT()
-  const totals = sessionTotals(session)
-  const order = session.players.map((p) => p.id)
-  const ids = Object.keys(totals).sort(
-    (a, b) => totals[b]!.balance - totals[a]!.balance || totals[b]!.wins - totals[a]!.wins || order.indexOf(a) - order.indexOf(b),
-  )
-  // Players level on money share a place. Losses are left out on a narrow screen to leave room for the names.
-  const place = (id: string) => 1 + ids.filter((other) => totals[other]!.balance > totals[id]!.balance).length
-  // The number columns are as narrow as their contents, so the names get the rest.
-  const num = 'w-px whitespace-nowrap px-2 py-1.5 text-right tabular'
-
-  return (
-    <div className="rounded-xl bg-surface">
-      <h2 className="px-3 pt-3 pb-1 font-semibold">{t.shared.standings}</h2>
-      <table className="w-full">
-        <thead>
-          <tr className="text-sm text-muted">
-            <th scope="col" className="py-1.5 pl-3 text-left font-medium">
-              <span aria-hidden>#</span>
-              <span className="sr-only">{t.shared.rank}</span>
-            </th>
-            <th scope="col" className="px-2 py-1.5 text-left font-medium">
-              {t.shared.player}
-            </th>
-            <th scope="col" className={`${num} font-medium`}>
-              {t.table.wins}
-            </th>
-            <th scope="col" className={`${num} hidden font-medium sm:table-cell`}>
-              {t.table.losses}
-            </th>
-            <th scope="col" className={`${num} font-medium`}>
-              {t.shared.winRate}
-            </th>
-            <th scope="col" className={`${num} pr-3 font-medium`}>
-              {t.table.balance}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {ids.map((id) => {
-            const p = person(id)
-            const x = totals[id]!
-            return (
-              <tr key={id} className="border-t border-line">
-                <td className="py-1.5 pl-3 text-muted tabular">{place(id)}</td>
-                <th scope="row" className="max-w-0 px-2 py-1.5 text-left font-semibold">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seriesColor(order.indexOf(id)) }} />
-                    {/* On a narrow screen the name needs the room more. */}
-                    <span className="hidden sm:block">
-                      <Avatar name={p.name} avatar={p.avatar} size={26} />
-                    </span>
-                    <span className="truncate">{p.name}</span>
-                  </span>
-                </th>
-                <td className={num}>{x.wins}</td>
-                <td className={`${num} hidden sm:table-cell`}>{x.losses}</td>
-                <td className={`${num} text-muted`}>{fmtPercent(x.wins, x.rounds)}</td>
-                <td className={`${num} pr-3 text-lg font-bold ${x.balance > 0 ? 'text-good' : x.balance < 0 ? 'text-bad' : 'text-muted'}`}>
-                  {fmtSigned(x.balance)}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
   )
 }
