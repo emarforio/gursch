@@ -146,10 +146,14 @@ Alla väljer en avatar när de går med. Den vars tur det är markeras vid borde
 
 Korten som alla spelar ligger kvar på bordet framför dem. Tryck på en spelare för att se allt den har spelat i rundan.
 
+Byten görs så fort det går: i det första bytet hamnar dina kort i slänghögen så fort du har valt dem, och du får nya när alla före dig, räknat från den som börjar, har bytt. I ett öppet byte görs ditt byte så fort du har valt. Slänghögen blandas till en ny lek först när leken är slut.
+
 Där reglerna ovan lämnar något öppet spelar appen så här:
 
 - **Slänga en svag hand** går bara medan den som börjar bestämmer det första bytet. Det går alltså inte i rundor med ett eller två kort. Den nya handen har inget uppvänt kort.
-- **Öppna byten** kan föreslås av vem som helst, ett i taget och hur många gånger som helst, tills alla har tryckt på ”Redo att spela”. Ett öppet byte kan vara högst lika många kort som man har på handen.
+- **Öppna byten** kan föreslås av vem som helst, ett i taget, tills alla har tryckt på ”Redo att spela”. Varje antal kort kan bara föreslås en gång tills ett öppet byte har gjorts. Ett öppet byte kan vara högst lika många kort som man har på handen. Om ett föreslaget byte nekas är den som var redo fortfarande redo.
+- **Stoppa öppna byten:** när du är redo kan du stoppa öppna byten, och sedan kan inga fler föreslås den rundan.
+- **När leken tar slut** blandas slänghögen och blir den nya leken.
 - **Det uppvända kortet från given** visas vid spelarens namn bara tills det första bytet är bestämt (med två kort var, tills spelet börjar). Sedan får man komma ihåg det.
 - **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort från varje spelare.
 - **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.

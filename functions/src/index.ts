@@ -4,7 +4,7 @@
  * anyone's device. The rules themselves are the pure code in src/domain/game/,
  * bundled into this function by esbuild.
  */
-import { randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { setGlobalOptions } from 'firebase-functions/options'
@@ -19,11 +19,19 @@ initializeApp()
 const db = getFirestore()
 db.settings({ ignoreUndefinedProperties: true })
 
-/** A number in [0, 1) from the cryptographic generator, for shuffling. */
+/**
+ * A number in [0, 1) from the operating system's cryptographic generator. It is
+ * all the randomness the game uses: every shuffle of the deck, and of the
+ * discard pile into a new deck, is a Fisher–Yates shuffle driven by it (see
+ * `shuffle` in cards.ts). 47 bits is the most `randomInt` gives in one call, so
+ * picking one of n cards is off from exactly 1/n by less than n / 2^47, about
+ * 4e-13 for a whole deck: far below anything that could be noticed or used.
+ */
 const random = () => randomInt(0, 2 ** 47) / 2 ** 47
 
+/** Each character drawn uniformly, without the bias of taking a random byte modulo the alphabet size. */
 function newCode(): string {
-  return [...randomBytes(CODE_LENGTH)].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
+  return Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('')
 }
 
 const lobbyRef = (code: string) => db.doc(`lobbies/${code}`)

@@ -36,8 +36,10 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       return s.discarding[id] ? null : { type: 'discard', cards: hand.slice(0, s.tradeCount!) }
     case 'openTrade': {
       const max = maxOpenTrade({ ...s, cardsLeft: s.deck.length + s.discard.length })
-      if (max > 0 && random() < 0.15) return { type: 'propose', count: 1 + Math.floor(random() * max) }
-      return s.ready.includes(id) ? null : { type: 'ready' }
+      const counts = s.vetoedBy ? [] : Array.from({ length: max }, (_, i) => i + 1).filter((n) => !s.suggested.includes(n))
+      if (counts.length > 0 && random() < 0.15) return { type: 'propose', count: pick(counts, random) }
+      if (s.ready.includes(id)) return !s.vetoedBy && random() < 0.05 ? { type: 'veto' } : null
+      return { type: 'ready' }
     }
     case 'openVote':
       return s.open!.accepted.includes(id) ? null : { type: 'vote', accept: random() < 0.7 }
@@ -78,12 +80,15 @@ function playRound(players: number, cards: number, seed: number): GameState {
     const inTrick = s.trick ? Object.values(s.trick.plays).flat() : []
     const played = s.tricks.flatMap((t) => Object.values(t.plays).flat())
     const held = Object.values(s.hands).flat()
-    const offered = s.phase === 'openTake' ? Object.values(s.open!.offered).flat() : []
+    // Face-up cards still on offer: a player who has picked has already made their trade.
+    const offered = s.phase === 'openTake' ? seats.filter((p) => !s.discarding[p]).flatMap((p) => s.open!.offered[p]!) : []
     const all = [...held, ...s.deck, ...s.discard, ...played, ...inTrick, ...offered]
     // Plain checks inside the loop: expect() on every step makes this test several times slower.
     if (new Set(all).size !== 52 || all.length !== 52) throw new Error(`cards lost or duplicated in ${s.phase}`)
     if (JSON.stringify(s.tricks.at(-1) ?? null) !== JSON.stringify(s.lastTrick)) throw new Error('lastTrick is not the last of tricks')
-    if ((s.phase !== 'play' || s.trick?.required === 0) && new Set(seats.map((p) => s.hands[p]!.length)).size !== 1) {
+    // During a trade the hands differ while some players have traded and others have not.
+    const trading = s.phase === 'firstDiscard' || s.phase === 'openTake'
+    if (!trading && (s.phase !== 'play' || s.trick?.required === 0) && new Set(seats.map((p) => s.hands[p]!.length)).size !== 1) {
       throw new Error('hands of different sizes between tricks')
     }
     for (const p of seats) for (const c of s.fresh[p]!) if (!s.hands[p]!.includes(c)) throw new Error('a fresh card is not in the hand')

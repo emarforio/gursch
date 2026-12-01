@@ -127,6 +127,7 @@ export function isAction(v: unknown): v is Action {
   switch (v.type) {
     case 'throw':
     case 'ready':
+    case 'veto':
       return true
     case 'propose':
       return isInt(v.count, 0, 52)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DECK, isWeakHand, shuffle, sortCards, valueOf } from './cards'
 import type { Card } from './cards'
-import { apply, GameError, maxOpenTrade, newRound, publicView } from './engine'
+import { apply, awaiting, fromSeat, GameError, maxOpenTrade, newRound, publicView } from './engine'
 import type { Action, GameState } from './engine'
 import { applyPlay, checkPlay, legalPlays, selectable, startTrick } from './trick'
 import type { Trick } from './trick'
@@ -413,6 +413,111 @@ describe('a round', () => {
     expect(s.fresh.B).toEqual([])
     expect(s.fresh.C).toEqual(offered.C)
     expect(s.hands.C).toHaveLength(4)
+    // Everyone saw what was taken, so it stays public until the next step.
+    expect(publicView(s).lastOpen).toEqual({ offered, taken: { A: [offered.A![0]], B: [], C: offered.C } })
+    s = run(s, [['B', { type: 'propose', count: 1 }]])
+    expect(s.lastOpen).toBeNull()
+  })
+
+  it('lets each number of cards be suggested once until a trade is made', () => {
+    let s = newRound(seats, 4, seeded(6))
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'propose', count: 2 }], ['B', { type: 'vote', accept: false }]])
+    expect(() => apply(s, 'C', { type: 'propose', count: 2 }, seeded(1))).toThrow('alreadySuggested')
+    s = run(s, [['C', { type: 'propose', count: 1 }], ['A', { type: 'vote', accept: true }], ['B', { type: 'vote', accept: true }]])
+    s = run(s, seats.map((id) => [id, { type: 'take', take: [], discard: [] }] as [string, Action]))
+    expect(s.suggested).toEqual([])
+    s = run(s, [['B', { type: 'propose', count: 2 }]])
+    expect(s.phase).toBe('openVote')
+  })
+
+  it('keeps players ready when an open trade is refused, but not after one is made', () => {
+    let s = newRound(seats, 2, seeded(6))
+    s = run(s, [['A', { type: 'ready' }], ['B', { type: 'propose', count: 1 }], ['C', { type: 'vote', accept: false }]])
+    expect(s.ready).toEqual(['A'])
+    s = run(s, [['B', { type: 'propose', count: 2 }], ['A', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }]])
+    s = run(s, seats.map((id) => [id, { type: 'take', take: [], discard: [] }] as [string, Action]))
+    expect(s.ready).toEqual([])
+  })
+
+  it('makes each open trade as soon as the player has picked', () => {
+    let s = newRound(seats, 4, seeded(6))
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'propose', count: 2 }], ['B', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }]])
+    const offered = s.open!.offered
+    const gone = s.hands.A![0]!
+    const discards = s.discard.length
+    s = run(s, [['A', { type: 'take', take: [offered.A![1]!], discard: [gone] }]])
+    expect(s.phase).toBe('openTake')
+    expect(s.hands.A).toContain(offered.A![1])
+    expect(s.hands.A).not.toContain(gone)
+    expect(s.discard).toHaveLength(discards + 2)
+    expect(publicView(s).open!.taken).toEqual({ A: [offered.A![1]] })
+  })
+
+  it('throws first-trade cards at once and deals in seat order from the starter', () => {
+    let s = newRound(seats, 4, seeded(6))
+    const [first, second, third] = fromSeat(seats, s.leaderId) as [string, string, string]
+    s = run(s, [[first, { type: 'chooseTrade', cards: s.hands[first]!.slice(0, 2) }]])
+    expect(s.dealt).toEqual([first])
+    expect(s.hands[first]).toHaveLength(4)
+    // The player after next throws first: their cards go at once, but they wait for the one before them.
+    s = run(s, [[third, { type: 'discard', cards: s.hands[third]!.slice(0, 2) }]])
+    expect(s.hands[third]).toHaveLength(2)
+    expect(publicView(s).discardSize).toBe(s.discard.length)
+    expect(s.dealt).toEqual([first])
+    s = run(s, [[second, { type: 'discard', cards: s.hands[second]!.slice(0, 2) }]])
+    expect(s.phase).toBe('openTrade')
+    for (const id of seats) expect(s.hands[id]).toHaveLength(4)
+  })
+
+  it('lets a player veto open trades for the rest of the round', () => {
+    let s = newRound(seats, 4, seeded(6))
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'ready' }], ['A', { type: 'veto' }]])
+    expect(s.vetoedBy).toBe('A')
+    expect(() => apply(s, 'B', { type: 'propose', count: 1 }, seeded(1))).toThrow('vetoed')
+    // Vetoing also says you are ready, so the last one to veto can start play.
+    s = run(s, [['B', { type: 'ready' }], ['C', { type: 'veto' }]])
+    expect(s.vetoedBy).toBe('A')
+    expect(s.phase).toBe('play')
+  })
+
+  it('shuffles the discard pile into a new deck when the deck runs out', () => {
+    let s = newRound(seats, 4, seeded(6))
+    const leader = s.leaderId
+    // Everything left goes on the discard pile, so the first trade has to draw from it.
+    s.discard.push(...s.deck)
+    s.deck = []
+    const pile = [...s.discard, ...s.hands[leader]!.slice(0, 2)]
+    s = run(s, [[leader, { type: 'chooseTrade', cards: s.hands[leader]!.slice(0, 2) }]])
+    expect(s.discard).toEqual([])
+    expect(s.deck).toHaveLength(pile.length - 2)
+    expect([...s.deck, ...s.fresh[leader]!].sort((a, b) => a - b)).toEqual([...pile].sort((a, b) => a - b))
+    // Not simply the pile in the order the cards were thrown.
+    expect(s.deck).not.toEqual(pile.slice(0, -2))
+  })
+
+  it('forgets the open trade when play starts', () => {
+    let s = newRound(seats, 2, seeded(6))
+    s = run(s, [['A', { type: 'propose', count: 1 }], ['B', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }]])
+    s = run(s, seats.map((id) => [id, { type: 'take', take: [], discard: [] }] as [string, Action]))
+    expect(s.lastOpen?.taken).toEqual({ A: [], B: [], C: [] })
+    s = run(s, seats.map((id) => [id, { type: 'ready' }] as [string, Action]))
+    expect(s.lastOpen).toBeNull()
+  })
+
+  it('knows whom it is waiting for', () => {
+    let s = newRound(seats, 4, seeded(6))
+    const leader = s.leaderId
+    expect(awaiting(publicView(s))).toEqual([leader])
+    s = run(s, [[leader, { type: 'chooseTrade', cards: [s.hands[leader]![0]!] }]])
+    expect(awaiting(publicView(s))).toEqual(seats.filter((id) => id !== leader))
+    s = run(s, seats.filter((id) => id !== leader).map((id) => [id, { type: 'discard', cards: [s.hands[id]![0]!] }] as [string, Action]))
+    expect(awaiting(publicView(s))).toEqual(seats)
+    s = run(s, [['A', { type: 'ready' }], ['B', { type: 'propose', count: 1 }]])
+    expect(awaiting(publicView(s))).toEqual(['A', 'C'])
+    s = run(s, [['A', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }], ['C', { type: 'take', take: [], discard: [] }]])
+    expect(awaiting(publicView(s))).toEqual(['A', 'B'])
+    s = rigged({ A: [c(13), c(4)], B: [c(9), c(3)], C: [c(12), c(7)] })
+    expect(awaiting(publicView(s))).toEqual(['A'])
   })
 
   it('drops an open trade when someone refuses, and starts play when all are ready', () => {
