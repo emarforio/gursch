@@ -92,7 +92,7 @@ export function SessionPage() {
 
       {rounds > 0 && (
         <Link
-          to={`/stats?session=${session.id}`}
+          to={`/history?view=stats&session=${session.id}`}
           className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg bg-sunken font-medium"
         >
           <Icon name="stats" />

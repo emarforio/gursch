@@ -1,9 +1,12 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
 import { sessionTotals } from '../../domain/session'
 import type { Player, Session } from '../../domain/types'
 import { useT } from '../../i18n'
+import { Icon } from '../components/Icon'
+import { Segmented } from '../components/Controls'
 import { fmtSigned, peopleOf } from '../format'
+import { StatsView } from './StatsPage'
 
 export function SessionList({ sessions, players }: { sessions: Session[]; players: Player[] }) {
   const t = useT()
@@ -49,16 +52,36 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
   )
 }
 
+type View = 'sessions' | 'stats'
+
+/** Past and current sessions, and the stats across them, as two views of one page. */
 export function HistoryPage() {
   const sessions = useStore((s) => s.sessions)
   const players = useStore((s) => s.players)
   const t = useT()
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get('view') === 'stats' ? 'stats' : 'sessions'
   const sorted = [...sessions].sort((a, b) => b.createdAt - a.createdAt)
   return (
     <section>
       <h1 className="text-2xl font-bold">{t.history.title}</h1>
-      {sorted.length === 0 ? (
-        <p className="mt-2 text-muted">{t.history.none}</p>
+      <div className="mt-4">
+        <Segmented<View>
+          full
+          label={t.history.view}
+          value={view}
+          // Switching views starts the stats over all sessions again.
+          onChange={(v) => setParams(v === 'stats' ? { view: 'stats' } : {})}
+          options={[
+            { value: 'sessions', label: t.history.sessions, icon: <Icon name="flag" size={18} /> },
+            { value: 'stats', label: t.nav.stats, icon: <Icon name="stats" size={18} /> },
+          ]}
+        />
+      </div>
+      {view === 'stats' ? (
+        <StatsView />
+      ) : sorted.length === 0 ? (
+        <p className="mt-4 text-muted">{t.history.none}</p>
       ) : (
         <div className="mt-4">
           <SessionList sessions={sorted} players={players} />
@@ -66,4 +89,11 @@ export function HistoryPage() {
       )}
     </section>
   )
+}
+
+/** The old stats address, kept so links and bookmarks still work. */
+export function StatsRedirect() {
+  const [params] = useSearchParams()
+  const session = params.get('session')
+  return <Navigate replace to={`/history?view=stats${session ? `&session=${encodeURIComponent(session)}` : ''}`} />
 }

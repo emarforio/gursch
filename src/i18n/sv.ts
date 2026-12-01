@@ -395,6 +395,8 @@ export const sv: Dictionary = {
     title: 'Historik',
     none: 'Inga sessioner än.',
     inProgress: 'pågår',
+    view: 'Visa',
+    sessions: 'Sessioner',
   },
 
   newSession: {
@@ -474,7 +476,6 @@ export const sv: Dictionary = {
   },
 
   stats: {
-    title: 'Statistik',
     scope: 'Vilka sessioner som ska räknas med',
     allSessions: 'Alla sessioner',
     sessionOption: (name, n) => `${name} (${rounds(n)})`,

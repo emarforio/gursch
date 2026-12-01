@@ -22,7 +22,11 @@ function personLookup(players: Player[], sessions: Session[]): Person {
 const pct = fmtPercent
 const tone = (n: number) => (n > 0 ? 'text-good' : n < 0 ? 'text-bad' : '')
 
-export function StatsPage() {
+/**
+ * Stats across all sessions, or one. Shown as the second view of the history
+ * page (`/history?view=stats`, with `&session=` for one session).
+ */
+export function StatsView() {
   const players = useStore((s) => s.players)
   const sessions = useStore((s) => s.sessions)
   const [params, setParams] = useSearchParams()
@@ -41,12 +45,17 @@ export function StatsPage() {
   const selected = stats.players.find((p) => p.id === pickedId) ?? stats.players[0]
 
   return (
-    <section>
-      <h1 className="text-2xl font-bold">{t.stats.title}</h1>
-
+    <>
       <select
         value={scoped?.id ?? ''}
-        onChange={(e) => setParams(e.target.value ? { session: e.target.value } : {})}
+        onChange={(e) =>
+          setParams((p) => {
+            const next = new URLSearchParams(p)
+            if (e.target.value) next.set('session', e.target.value)
+            else next.delete('session')
+            return next
+          })
+        }
         aria-label={t.stats.scope}
         className="mt-4 h-11 w-full rounded-lg bg-surface px-3 ring-1 ring-line"
       >
@@ -139,7 +148,7 @@ export function StatsPage() {
           </ul>
         </>
       )}
-    </section>
+    </>
   )
 }
 

@@ -407,6 +407,8 @@ export const en = {
     title: 'History',
     none: 'No sessions yet.',
     inProgress: 'in progress',
+    view: 'Show',
+    sessions: 'Sessions',
   },
 
   newSession: {
@@ -486,7 +488,6 @@ export const en = {
   },
 
   stats: {
-    title: 'Stats',
     scope: 'Which sessions to include',
     allSessions: 'All sessions',
     sessionOption: (name: string, n: number) => `${name} (${rounds(n)})`,

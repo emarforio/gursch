@@ -20,7 +20,6 @@ export function Layout() {
     { to: '/', label: t.nav.game },
     ...(firebaseConfigured ? [{ to: '/online', label: t.nav.online }] : []),
     { to: '/history', label: t.nav.history },
-    { to: '/stats', label: t.nav.stats },
     { to: '/players', label: t.nav.players },
     { to: '/rules', label: t.nav.rules },
   ]
