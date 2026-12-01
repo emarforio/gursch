@@ -12,8 +12,6 @@ type Props = {
   /** `lg` in the hand, `sm` and `xs` on the table. */
   size?: CardSize
   selected?: boolean
-  /** Faded, for cards on the table that cannot take the trick. */
-  dim?: boolean
   /** A card just got in a trade, marked so it is easy to spot in the hand. */
   fresh?: boolean
   onClick?: () => void
@@ -31,7 +29,7 @@ const boxes: Record<CardSize, string> = {
  * in Gursch; the suit is shown so the cards look like cards. The value sits in
  * the top left corner so it stays readable when cards overlap.
  */
-export function CardFace({ card, size = 'lg', selected, dim, fresh, onClick, disabled }: Props) {
+export function CardFace({ card, size = 'lg', selected, fresh, onClick, disabled }: Props) {
   const t = useT()
   const value = valueOf(card)
   const suit = SUITS[suitOf(card)]
@@ -39,7 +37,7 @@ export function CardFace({ card, size = 'lg', selected, dim, fresh, onClick, dis
   const label = t.common.faceCards[value] ?? String(value)
   const name = fresh ? `${label}, ${t.play.newCard}` : label
   const lift = selected ? '-translate-y-3 ring-3 ring-accent shadow-lg' : fresh ? 'ring-2 ring-amber-400 shadow-sm' : 'ring-1 ring-black/15 shadow-sm'
-  const cls = `relative block shrink-0 select-none bg-card transition-transform ${red ? 'text-card-red' : 'text-card-text'} ${boxes[size]} ${lift} ${dim ? 'opacity-75' : ''}`
+  const cls = `relative block shrink-0 select-none bg-card transition-transform ${red ? 'text-card-red' : 'text-card-text'} ${boxes[size]} ${lift}`
   const content =
     size === 'lg' ? (
       <>
@@ -72,7 +70,8 @@ export function CardFace({ card, size = 'lg', selected, dim, fresh, onClick, dis
     )
   }
   return (
-    <button type="button" className={`${cls} disabled:opacity-40`} onClick={onClick} disabled={disabled} aria-pressed={selected} aria-label={name}>
+    // Shaded rather than see-through, as overlapping cards would show through each other.
+    <button type="button" className={`${cls} disabled:brightness-60 disabled:grayscale`} onClick={onClick} disabled={disabled} aria-pressed={selected} aria-label={name}>
       {content}
     </button>
   )

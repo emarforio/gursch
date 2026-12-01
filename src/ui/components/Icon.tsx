@@ -40,6 +40,13 @@ const paths = {
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  // A circle struck through: no entry, for vetoing open trades.
+  block: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M6.5 6.5l11 11" />
+    </>
+  ),
   // Two arrows passing each other: trading cards.
   trade: (
     <>

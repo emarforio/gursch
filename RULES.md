@@ -142,19 +142,21 @@ where `max_score` is the loser's score and `min_score` is the winner's score. So
 
 The app can deal and run the game when everyone plays on their own device. One player creates a lobby and sends the link; the others open it and join. Creating a lobby needs a Google sign-in, but anyone can join without an account. The cards are dealt by the app's server, so nobody's device, not even the creator's, knows the other hands or the deck. Scores and money are kept automatically.
 
-Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and the app pings when it is your turn (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
+Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and the app pings whenever it is waiting for you, such as on your turn or when there is a trade to choose (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
 
-The cards everyone plays stay on the table in front of them. Tap a player to see everything they have played this round.
+The cards everyone plays stay on the table in front of them, lowest first. Tap a player to see everything they have played this round. Each player's balance is shown by their name, and the standings, the money chart and the scores are below the table.
 
-Trades happen as soon as they can: in the first trade your cards go on the discard pile as soon as you pick them, and you get new ones once everyone before you, counting from the player who starts, has traded. In an open trade your trade is made as soon as you pick. The discard pile is only shuffled into a new deck when the deck runs out.
+When everyone has something to do at once, such as pressing "Ready to play", each player is marked with whether they have done it. Trades happen as soon as they can: in the first trade your cards go on the discard pile as soon as you pick them, and you get new ones once everyone before you, counting from the player who starts, has traded. In an open trade your trade is made as soon as you pick. The deck and the discard pile lie in the middle of the table. The discard pile is only shuffled into a new deck when the deck runs out.
 
 Where these rules leave something open, the app plays it like this:
 
 - **Throwing a weak hand** is possible only while the player who starts is choosing the first trade. So it cannot be done in rounds of one or two cards. The new hand has no face-up card.
-- **Open trades** can be suggested by anyone, one at a time, until everyone has pressed "Ready to play". Each number of cards can be suggested only once until an open trade is made. An open trade can be at most as many cards as you hold. If a suggested trade is refused, whoever was ready stays ready.
+- **Open trades** can be suggested by anyone, one at a time, until everyone has pressed "Ready to play". Each number of cards can be suggested only once until an open trade is made. An open trade can be at most as many cards as you hold. If a suggested trade is refused, whoever was ready stays ready. The player who suggested a trade is marked at the table, and everyone who agrees or says no gets a thumb up or down for a moment.
 - **Vetoing open trades:** once you are ready you can veto open trades, and then no more can be suggested in that round.
 - **When the deck runs out**, the discard pile is shuffled and becomes the new deck.
-- **The face-up card of the deal** is shown next to the player's name only until the first trade has been chosen (with two cards each, until play starts). After that you have to remember it.
+- **After a round** there are a few seconds before the next one can be dealt, so everyone sees how it ended.
+- **The face-up card of the deal** lies on the table in front of each player only until the first trade has been chosen (with two cards each, until an open trade or play starts). After that you have to remember it.
+- **After an open trade** the cards each player took lie in front of them, marked with how many they took, or none, until the next open trade is suggested or play starts.
 - **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards from each player.
 - **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
