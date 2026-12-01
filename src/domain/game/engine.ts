@@ -11,10 +11,13 @@ import type { PlayProblem, Trick } from './trick'
  *
  * Phases:
  *   firstTrade   the leader picks the cards to trade, which sets how many everyone trades; a weak hand may be thrown
- *   firstDiscard everyone picks the cards to discard
- *   openTrade    anyone may suggest an open trade; play starts when everyone is ready
+ *   firstDiscard everyone picks the cards to discard; they are thrown at once, and new cards are dealt
+ *                in seat order from the leader as soon as everyone before has thrown theirs
+ *   openTrade    anyone may suggest an open trade, each number of cards once until a trade is made;
+ *                a player may veto open trades for the rest of the round; play starts when everyone is ready
  *   openVote     everyone has to agree to the suggested open trade
- *   openTake     everyone picks which of their face-up cards to take, and what to discard for them
+ *   openTake     everyone picks which of their face-up cards to take, and what to discard for them;
+ *                each player's trade is made as soon as they have picked
  *   play         tricks
  *   over         the last trick has been played
  */
@@ -26,6 +29,8 @@ export type OpenTrade = {
   accepted: string[]
   /** The face-up cards dealt to each player, once everyone has agreed. */
   offered: Record<string, Card[]>
+  /** The face-up cards each player took, once they have picked. Everyone sees them. */
+  taken: Record<string, Card[]>
 }
 
 export type RoundResult = {
@@ -63,13 +68,23 @@ export type GameState = {
   thrown: { playerId: string; cards: Card[] }[]
   /** How many cards the leader said everyone trades in the first trade. */
   tradeCount: number | null
-  /** Secret choices while waiting for everyone: cards to discard in the first trade or an open trade. */
+  /** The cards each player discarded in the first trade or an open trade, secret. A player is in it once they have picked. */
   discarding: Record<string, Card[]>
-  /** Secret choices in an open trade: which face-up cards to take. */
-  taking: Record<string, Card[]>
+  /** Who has been dealt their new cards in the first trade, in the order they were dealt. */
+  dealt: string[]
+  /** The numbers of cards suggested for an open trade since the last one was made. Each can be suggested once. */
+  suggested: number[]
   /** Players who are ready to start playing. */
   ready: string[]
   open: OpenTrade | null
+  /**
+   * The open trade just made: the cards dealt face up to each player and the
+   * ones they took. Everyone saw them, so it is public. Kept until the next
+   * open trade is suggested or play starts. Missing in games stored before it existed.
+   */
+  lastOpen?: { offered: Record<string, Card[]>; taken: Record<string, Card[]> } | null
+  /** Who vetoed open trades for the rest of the round, so none can be suggested. Missing in games stored before it existed. */
+  vetoedBy?: string | null
   /** Who refused the last suggested open trade. */
   refusedBy: string | null
   trick: Trick | null
@@ -86,6 +101,8 @@ export type Action =
   | { type: 'chooseTrade'; cards: Card[] }
   | { type: 'discard'; cards: Card[] }
   | { type: 'ready' }
+  /** No open trades for the rest of the round. The player who vetoes is ready to play. */
+  | { type: 'veto' }
   | { type: 'propose'; count: number }
   | { type: 'vote'; accept: boolean }
   | { type: 'take'; take: Card[]; discard: Card[] }
@@ -99,6 +116,8 @@ export type GameProblem =
   | 'notWeak'
   | 'badCount'
   | 'alreadyDone'
+  | 'alreadySuggested'
+  | 'vetoed'
   | 'notOffered'
 
 export class GameError extends Error {
@@ -109,6 +128,18 @@ export class GameError extends Error {
 
 type Random = () => number
 
+/** Fills in what a game stored by an older version of the app lacks. */
+function upgrade(s: GameState): GameState {
+  s.dealt ??= []
+  s.suggested ??= []
+  s.lastOpen ??= null
+  s.vetoedBy ??= null
+  if (s.open) s.open.taken ??= {}
+  // Secret choices that used to be kept, which must never reach the public view.
+  delete (s as { taking?: unknown }).taking
+  return s
+}
+
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 /** Seats clockwise starting with the given player. */
@@ -117,7 +148,10 @@ export function fromSeat(seats: string[], firstId: string): string[] {
   return [...seats.slice(i), ...seats.slice(0, i)]
 }
 
-/** Draws the top card, shuffling the discard pile into a new deck when the deck runs out. */
+/**
+ * Draws the top card. When the deck runs out the discard pile is shuffled and
+ * becomes the new deck; until then the discard pile is never drawn from.
+ */
 function draw(s: GameState, random: Random): Card | null {
   if (s.deck.length === 0) {
     s.deck = shuffle(s.discard, random)
@@ -164,9 +198,12 @@ export function newRound(seats: string[], cardsDealt: number, random: Random): G
     thrown: [],
     tradeCount: null,
     discarding: {},
-    taking: {},
+    dealt: [],
+    suggested: [],
     ready: [],
     open: null,
+    lastOpen: null,
+    vetoedBy: null,
     refusedBy: null,
     trick: null,
     lastTrick: null,
@@ -205,12 +242,13 @@ export function newRound(seats: string[], cardsDealt: number, random: Random): G
   return s
 }
 
-function toOpenTrade(s: GameState) {
+/** Back to the open trade phase. After a trade everyone has to say again that they are ready; after a refusal they do not. */
+function toOpenTrade(s: GameState, keepReady = false) {
   s.phase = 'openTrade'
-  s.ready = []
+  if (!keepReady) s.ready = []
   s.open = null
   s.discarding = {}
-  s.taking = {}
+  s.dealt = []
 }
 
 const forgetFresh = (s: GameState) => {
@@ -221,6 +259,7 @@ function startPlay(s: GameState) {
   s.phase = 'play'
   s.ready = []
   s.faceUp = {}
+  s.lastOpen = null
   forgetFresh(s)
   s.trick = startTrick(s.seats, s.leaderId)
   playForced(s)
@@ -253,32 +292,27 @@ export function maxOpenTrade(s: Pick<GameState, 'seats' | 'cardsDealt'> & { card
   return Math.min(s.cardsDealt, Math.floor(s.cardsLeft / s.seats.length))
 }
 
-function firstTrade(s: GameState, random: Random) {
-  const n = s.tradeCount!
-  for (const id of s.seats) {
-    const out = s.discarding[id] ?? []
-    s.hands[id] = without(s.hands[id]!, out)
-    s.discard.push(...out)
-  }
-  // New cards are dealt one player at a time, starting with the leader.
-  for (const id of fromSeat(s.seats, s.leaderId)) {
-    const got = drawMany(s, n, random)
-    s.hands[id]!.push(...got)
-    s.fresh[id] = got
-  }
-  toOpenTrade(s)
+/** First trade: the player throws their cards on the discard pile straight away. */
+function throwCards(s: GameState, id: string, cards: Card[]) {
+  s.discarding[id] = [...cards]
+  s.hands[id] = without(s.hands[id]!, cards)
+  s.discard.push(...cards)
 }
 
-function openTrade(s: GameState) {
-  for (const id of s.seats) {
-    const take = s.taking[id] ?? []
-    const out = s.discarding[id] ?? []
-    s.hands[id] = [...without(s.hands[id]!, out), ...take]
-    s.fresh[id] = [...take]
-    s.discard.push(...out, ...without(s.open!.offered[id]!, take))
+/**
+ * First trade: new cards are dealt one player at a time, starting with the
+ * leader, to each player who has thrown their cards once everyone before them
+ * has been dealt. When everyone has been dealt the open trade phase starts.
+ */
+function dealInTurn(s: GameState, random: Random) {
+  for (const id of fromSeat(s.seats, s.leaderId)) {
+    if (s.dealt.includes(id)) continue
+    if (!s.discarding[id]) return
+    const got = drawMany(s, s.tradeCount!, random)
+    s.hands[id]!.push(...got)
+    s.fresh[id] = got
+    s.dealt.push(id)
   }
-  s.refusedBy = null
-  s.faceUp = {}
   toOpenTrade(s)
 }
 
@@ -301,7 +335,7 @@ function finishTrick(s: GameState) {
 /** The state after one player's action. Throws GameError when the rules do not allow it. */
 export function apply(state: GameState, playerId: string, action: Action, random: Random): GameState {
   if (!state.seats.includes(playerId)) throw new GameError('notSeated')
-  const s = clone(state)
+  const s = upgrade(clone(state))
   const hand = s.hands[playerId]!
   const need = (phase: Phase) => {
     if (s.phase !== phase) throw new GameError('wrongPhase')
@@ -326,20 +360,20 @@ export function apply(state: GameState, playerId: string, action: Action, random
       const n = action.cards.length
       s.tradeCount = n
       s.discarding = {}
+      s.dealt = []
       // From here on the face-up cards of the deal are no longer shown: players remember them.
       s.faceUp = {}
       forgetFresh(s)
       if (n === 0) {
         toOpenTrade(s)
-      } else if (n === s.cardsDealt) {
-        // Nothing to choose: everyone trades the whole hand.
-        for (const id of s.seats) s.discarding[id] = [...s.hands[id]!]
-        firstTrade(s, random)
-      } else {
-        // The starter has already picked theirs; the others pick as many.
-        s.discarding[playerId] = [...action.cards]
-        s.phase = 'firstDiscard'
+        return s
       }
+      s.phase = 'firstDiscard'
+      // The starter has already picked theirs; the others pick as many.
+      throwCards(s, playerId, action.cards)
+      // Nothing to choose when everyone trades the whole hand.
+      if (n === s.cardsDealt) for (const id of s.seats) if (id !== playerId) throwCards(s, id, [...s.hands[id]!])
+      dealInTurn(s, random)
       return s
     }
 
@@ -348,8 +382,8 @@ export function apply(state: GameState, playerId: string, action: Action, random
       if (s.discarding[playerId]) throw new GameError('alreadyDone')
       if (action.cards.length !== s.tradeCount) throw new GameError('badCount')
       if (!allInHand(hand, action.cards)) throw new GameError('notInHand')
-      s.discarding[playerId] = [...action.cards]
-      if (s.seats.every((id) => s.discarding[id])) firstTrade(s, random)
+      throwCards(s, playerId, action.cards)
+      dealInTurn(s, random)
       return s
     }
 
@@ -360,14 +394,25 @@ export function apply(state: GameState, playerId: string, action: Action, random
       return s
     }
 
+    case 'veto': {
+      need('openTrade')
+      s.vetoedBy ??= playerId
+      if (!s.ready.includes(playerId)) s.ready.push(playerId)
+      if (s.seats.every((id) => s.ready.includes(id))) startPlay(s)
+      return s
+    }
+
     case 'propose': {
       need('openTrade')
+      if (s.vetoedBy) throw new GameError('vetoed')
       const max = maxOpenTrade({ ...s, cardsLeft: s.deck.length + s.discard.length })
       if (!Number.isInteger(action.count) || action.count < 1 || action.count > max) throw new GameError('badCount')
-      s.open = { proposerId: playerId, count: action.count, accepted: [playerId], offered: {} }
+      if (s.suggested.includes(action.count)) throw new GameError('alreadySuggested')
+      s.suggested.push(action.count)
+      s.open = { proposerId: playerId, count: action.count, accepted: [playerId], offered: {}, taken: {} }
+      s.lastOpen = null
       forgetFresh(s)
       s.refusedBy = null
-      s.ready = []
       s.phase = 'openVote'
       return s
     }
@@ -378,7 +423,8 @@ export function apply(state: GameState, playerId: string, action: Action, random
       if (open.accepted.includes(playerId)) throw new GameError('alreadyDone')
       if (!action.accept) {
         s.refusedBy = playerId
-        toOpenTrade(s)
+        // Nothing changed, so whoever was ready still is.
+        toOpenTrade(s, true)
         return s
       }
       open.accepted.push(playerId)
@@ -386,7 +432,7 @@ export function apply(state: GameState, playerId: string, action: Action, random
         // The new cards are dealt face up to everyone, starting with the leader, before anyone discards.
         for (const id of fromSeat(s.seats, s.leaderId)) open.offered[id] = drawMany(s, open.count, random)
         s.discarding = {}
-        s.taking = {}
+        s.faceUp = {}
         s.phase = 'openTake'
       }
       return s
@@ -399,9 +445,20 @@ export function apply(state: GameState, playerId: string, action: Action, random
       if (take.length !== discard.length) throw new GameError('badCount')
       if (!allInHand(s.open!.offered[playerId]!, take)) throw new GameError('notOffered')
       if (!allInHand(hand, discard)) throw new GameError('notInHand')
-      s.taking[playerId] = [...take]
+      // Each player's trade is made at once: the cards left on offer and the ones discarded go on the discard pile.
+      const open = s.open!
+      s.hands[playerId] = [...without(hand, discard), ...take]
+      s.fresh[playerId] = [...take]
+      s.discard.push(...discard, ...without(open.offered[playerId]!, take))
       s.discarding[playerId] = [...discard]
-      if (s.seats.every((id) => s.discarding[id])) openTrade(s)
+      open.taken[playerId] = [...take]
+      if (s.seats.every((id) => s.discarding[id])) {
+        s.lastOpen = { offered: open.offered, taken: open.taken }
+        s.refusedBy = null
+        // A trade was made, so every number of cards can be suggested again.
+        s.suggested = []
+        toOpenTrade(s)
+      }
       return s
     }
 
@@ -418,19 +475,49 @@ export function apply(state: GameState, playerId: string, action: Action, random
 }
 
 /** What every player may see: everything except the hands, the new cards, the deck order and the secret choices. */
-export type PublicGame = Omit<GameState, 'deck' | 'discard' | 'hands' | 'fresh' | 'discarding' | 'taking'> & {
+export type PublicGame = Omit<GameState, 'deck' | 'discard' | 'hands' | 'fresh' | 'discarding'> & {
+  /** Cards that can still be drawn: the deck, and the discard pile once the deck runs out. */
   cardsLeft: number
+  /** The cards in the deck and on the discard pile. Missing in games stored before they existed. */
+  deckSize?: number
+  discardSize?: number
   handSizes: Record<string, number>
   /** Who has made their secret choice in the current phase. */
   chosen: string[]
 }
 
 export function publicView(s: GameState): PublicGame {
-  const { deck, discard, hands, discarding, taking: _taking, fresh: _fresh, ...rest } = s
+  const { deck, discard, hands, discarding, fresh: _fresh, ...rest } = s
   return {
     ...clone(rest),
     cardsLeft: deck.length + discard.length,
+    deckSize: deck.length,
+    discardSize: discard.length,
     handSizes: Object.fromEntries(s.seats.map((id) => [id, hands[id]!.length])),
     chosen: s.seats.filter((id) => discarding[id]),
+  }
+}
+
+/**
+ * The players the game is waiting for: the starter choosing the first trade,
+ * everyone who has still to pick, agree or say they are ready, or the player
+ * whose turn it is in a trick. Empty once the round is over.
+ */
+export function awaiting(g: PublicGame): string[] {
+  const notIn = (done: string[]) => g.seats.filter((id) => !done.includes(id))
+  switch (g.phase) {
+    case 'firstTrade':
+      return [g.leaderId]
+    case 'firstDiscard':
+    case 'openTake':
+      return notIn(g.chosen)
+    case 'openTrade':
+      return notIn(g.ready)
+    case 'openVote':
+      return notIn(g.open?.accepted ?? [])
+    case 'play':
+      return g.trick?.turnId ? [g.trick.turnId] : []
+    case 'over':
+      return []
   }
 }

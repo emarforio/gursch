@@ -146,10 +146,14 @@ Everyone picks an avatar when they join. The player whose turn it is is marked o
 
 The cards everyone plays stay on the table in front of them. Tap a player to see everything they have played this round.
 
+Trades happen as soon as they can: in the first trade your cards go on the discard pile as soon as you pick them, and you get new ones once everyone before you, counting from the player who starts, has traded. In an open trade your trade is made as soon as you pick. The discard pile is only shuffled into a new deck when the deck runs out.
+
 Where these rules leave something open, the app plays it like this:
 
 - **Throwing a weak hand** is possible only while the player who starts is choosing the first trade. So it cannot be done in rounds of one or two cards. The new hand has no face-up card.
-- **Open trades** can be suggested by anyone, one at a time and as often as you like, until everyone has pressed "Ready to play". An open trade can be at most as many cards as you hold.
+- **Open trades** can be suggested by anyone, one at a time, until everyone has pressed "Ready to play". Each number of cards can be suggested only once until an open trade is made. An open trade can be at most as many cards as you hold. If a suggested trade is refused, whoever was ready stays ready.
+- **Vetoing open trades:** once you are ready you can veto open trades, and then no more can be suggested in that round.
+- **When the deck runs out**, the discard pile is shuffled and becomes the new deck.
 - **The face-up card of the deal** is shown next to the player's name only until the first trade has been chosen (with two cards each, until play starts). After that you have to remember it.
 - **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards from each player.
 - **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.

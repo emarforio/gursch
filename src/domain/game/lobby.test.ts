@@ -138,6 +138,7 @@ describe('requests from devices', () => {
     expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 60] } })).toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 4] } })).not.toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'cheat' } })).toBeNull()
+    expect(parseOp({ op: 'act', action: { type: 'veto' } })).toEqual({ op: 'act', action: { type: 'veto' } })
     expect(parseOp({ op: 'config', config: { ...DEFAULT_CONFIG, formula: 'max_score +' } })).toBeNull()
     expect(parseOp({ op: 'config', config: DEFAULT_CONFIG })).not.toBeNull()
     expect(parseOp({ op: 'seats', seats: [1] })).toBeNull()

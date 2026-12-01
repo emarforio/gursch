@@ -379,6 +379,8 @@ export const sv: Dictionary = {
       notWeak: 'Bara en hand med 2–10 får slängas.',
       badCount: 'Det är fel antal kort.',
       alreadyDone: 'Det har du redan gjort.',
+      alreadySuggested: 'Ett öppet byte med så många kort har redan föreslagits.',
+      vetoed: 'Öppna byten är stoppade den här rundan.',
       notOffered: 'De korten är inte uppvända till dig.',
       missing: 'Det finns ingen lobby med den koden.',
       notHost: 'Det är bara värden som kan göra det.',

@@ -391,6 +391,8 @@ export const en = {
       notWeak: 'Only a hand of 2–10 can be thrown.',
       badCount: 'That is the wrong number of cards.',
       alreadyDone: 'You have already done that.',
+      alreadySuggested: 'An open trade of that many cards has already been suggested.',
+      vetoed: 'Open trades have been vetoed for this round.',
       notOffered: 'Those cards are not on offer to you.',
       missing: 'There is no lobby with that code.',
       notHost: 'Only the host can do that.',
