@@ -183,12 +183,12 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 
 ## Screens
 
-1. **Home** — resume the current session, start a new one, links to history, players, stats, rules.
+1. **Home** — resume the current session, start a new one, links to history (with stats), players, rules.
 2. **New session** — pick players from saved ones or add new, arrange the seating order clockwise, adjust config. Defaults come from the last session.
 3. **Round entry** — the main screen, described below.
 4. **Session view** — score table per round, running balances, charts, edit or delete a round, change seating or players between rounds, change formula, share, end session. A game played online shows "Open the game table" while it is in progress, which goes back to its lobby, and leaves out the deal, money and player settings, which belong to the lobby.
-5. **History** — list of past sessions, opening the same session view read-only. A session still in progress has a pulsing green dot before its name and "in progress" in green, as on the live view.
-6. **Stats** — per session, all-time, and per player.
+5. **History** — two views, switched at the top and kept in the URL: the sessions (`/history`) and the stats (`/history?view=stats`). The sessions are a list of past sessions, opening the same session view read-only. A session still in progress has a pulsing green dot before its name and "in progress" in green, as on the live view.
+6. **Stats** — per session, all-time, and per player. Part of the history page since 2026-12-01 (Erik), as the two belong together; it had its own tab before. `/stats` redirects there, keeping `?session=`.
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.
 8. **Rules** — renders `RULES.md`.
 9. **Shared view** — `/s/{sessionId}`, read-only live view, no login needed. Since 2026-11-30 (Erik) it is also meant for a TV or a screen on the wall that nobody touches, so it looks like the online table: the players round the felt in seating order with their balance, the cards they finished the last round on in front of them, a crown and a sad face for its winner and loser, and the next deal in the middle (`LiveTable`). Beside it are the standings (place, wins, losses, win rate, balance) and the money chart. On a landscape screen at least 64rem wide (the `wall` variant in `index.css`) the page uses the whole width, the table, standings and chart fill the window without scrolling, and the text grows with the width (`html.spectate`). The chart is left out when the standings leave too little room for it. The round-by-round scores and settle-up are below, reached by scrolling. The screen is kept on. On a phone the same parts stack.
