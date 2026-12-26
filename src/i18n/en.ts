@@ -318,6 +318,26 @@ export const en = {
     gotIt: 'Got it',
   },
 
+  /** What the emotes are called, for screen readers and tooltips. */
+  emotes: {
+    furious: 'Furious',
+    smug: 'Smug, holding a 2',
+    crying: 'Crying over an ace',
+    laughing: 'Laughing at you',
+    doffel: 'Doffel!',
+    broke: 'Broke',
+    sleeping: 'Falling asleep',
+    sliced: 'Destroyed',
+    '😂': 'Laughing',
+    '💩': 'Poop',
+    '👏': 'Applause',
+    '🧂': 'Salty',
+    '🎻': 'Tiny violin',
+    '🤡': 'Clown',
+    '🐔': 'Chicken',
+    '🍀': 'Pure luck',
+  },
+
   play: {
     heading: (round: number, cardCount: number) => `Round ${round} · ${cards(cardCount)} each`,
     starts: 'starts',

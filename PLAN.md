@@ -360,12 +360,13 @@ Only players signed in with Google can create a lobby, so every online game has 
 
 ### Emotes
 
-Built on 2026-12-26. A player can send one of 12 emojis from a button in the corner of the table. It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.
+Built on 2026-12-26. A player can send one of 16 emotes from a button in the corner of the table: eight emojis for banter, and eight of the game's own with **Gurka**, a cucumber, as that is another name of the game (added 2026-12-26). It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.
 
 - They are written by the devices straight to `lobbies/{code}/emotes/{uid}`, not through the function, so they are quick. Firebase has no way to send something to other browsers without writing it, and a separate messaging service was not thought worth it (Erik, 2026-12-26).
 - Nothing is kept on purpose. Each player has one document, which the next emote overwrites and the sender's app deletes after the 3 seconds. If the app is closed before that, the last emote is deleted when the player opens the table again, when the game ends, or by Firestore's own expiry, usually within a day (`firestore.indexes.json`), whichever comes first.
 - An emote sent without a connection is dropped, never sent late.
-- The rules check that the sender has a seat, that the game is on, that the emoji is on the list, and that a second has passed. The list is in both `emotes.ts` and `firestore.rules`, and a test checks that they match.
+- The rules check that the sender has a seat, that the game is on, that the emote is on the list, and that a second has passed. The list is in both `emotes.ts` and `firestore.rules`, and a test checks that they match.
+- Gurka is drawn as SVG in `Gurka.tsx`, on a 64-unit square with thick outlines, as it is mostly seen small. To add one, put its name in `emotes.ts` and `firestore.rules`, draw it, name it in both dictionaries and deploy the rules.
 - What was sent before the page was opened, or while it was offline, is not shown.
 - No chat, and no ready-made phrases (Erik): the keyboard would cover the hand, and players are usually in the same room or on a call.
 

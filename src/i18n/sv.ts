@@ -312,6 +312,26 @@ export const sv: Dictionary = {
     gotIt: 'Okej',
   },
 
+  /** What the emotes are called, for screen readers and tooltips. */
+  emotes: {
+    furious: 'Rasande',
+    smug: 'Nöjd, med en tvåa',
+    crying: 'Gråter över ett ess',
+    laughing: 'Skrattar åt dig',
+    doffel: 'Doffel!',
+    broke: 'Pank',
+    sleeping: 'Somnar',
+    sliced: 'Krossad',
+    '😂': 'Skrattar',
+    '💩': 'Bajs',
+    '👏': 'Applåd',
+    '🧂': 'Bitter',
+    '🎻': 'Liten fiol',
+    '🤡': 'Clown',
+    '🐔': 'Fegis',
+    '🍀': 'Ren tur',
+  },
+
   play: {
     heading: (round, cardCount) => `Runda ${round} · ${cards(cardCount)} var`,
     starts: 'börjar',

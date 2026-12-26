@@ -67,7 +67,8 @@ service cloud.firestore {
           return request.auth != null && request.auth.uid == uid
               && data.keys().hasOnly(['emoji', 'at'])
               && data.at == request.time
-              && data.emoji in ['😂', '😭', '😡', '🤔', '😎', '😱', '🥳', '😴', '👏', '🔥', '💩', '🍺']
+              && data.emoji in ['furious', 'smug', 'crying', 'laughing', 'doffel', 'broke', 'sleeping', 'sliced',
+                                '😂', '💩', '👏', '🧂', '🎻', '🤡', '🐔', '🍀']
               && lobby.status == 'playing'
               && uid in lobby.seats;
         }
