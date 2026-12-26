@@ -146,6 +146,7 @@ export const sv: Dictionary = {
     newPlayerName: 'Namn på ny spelare',
     guest: 'Gäst',
     save: 'Spara',
+    addMe: 'Lägg till mig',
     help: 'Gäst lägger till personen för den här gången. Spara lägger också till personen i din spelarlista.',
   },
 
@@ -198,6 +199,9 @@ export const sv: Dictionary = {
     bannerText: (p, s) =>
       `Den här enheten har ${playersAndSessions(p, s)} som sparades innan du loggade in. Du kan också göra det senare under Inställningar.`,
     notNow: 'Inte nu',
+    displayName: 'Visningsnamn',
+    displayNameNote: 'Används när du lägger till dig själv i ett spel vid bordet. I onlinespel väljer du fortfarande ett nytt namn varje gång.',
+    saveName: 'Spara',
     deleteTitle: 'Ta bort kontot',
     deleteNote:
       'Tar bort ditt konto och allt som är sparat i det, och delningslänkar slutar fungera. Onlinespel där du var värd försvinner även för de andra. Det går inte att ångra. Du får logga in med Google en gång till för att bekräfta.',
@@ -295,6 +299,8 @@ export const sv: Dictionary = {
     closedNote: 'Värden har avslutat spelet. Det här är slutställningen.',
     remove: (name) => `Ta bort ${name}`,
     yourAvatar: 'Din avatar',
+    signInFirst: 'Du kan spela utan konto. Logga in, nu eller senare, för att få spelet i din historik.',
+    signInToKeep: 'Logga in för att behålla spelet i din historik.',
     settingsNote: 'Ändringarna gäller från nästa runda, och de andra får veta det. Rundan som spelas behåller sina inställningar.',
     rulesChanged: 'Värden har ändrat inställningarna',
     fromNextRound: 'Från nästa runda',

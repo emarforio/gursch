@@ -5,6 +5,8 @@ export type Player = {
   /** Guests are temporary players: kept for history and stats, hidden from the regular list. */
   guest: boolean
   createdAt: number
+  /** The account this player is. Set on the player made when the user adds themselves. */
+  uid?: string
 }
 
 export type DealRule = {

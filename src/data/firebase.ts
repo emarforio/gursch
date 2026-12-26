@@ -2,18 +2,24 @@
  * Everything that imports the Firebase SDK lives here and is loaded with a
  * dynamic import, so the SDK is only downloaded when a project is configured.
  */
-import { initializeApp } from 'firebase/app'
+import { deleteApp, initializeApp } from 'firebase/app'
+import type { FirebaseError } from 'firebase/app'
 import {
   connectAuthEmulator,
   deleteUser,
   getAuth,
   GoogleAuthProvider,
-  onAuthStateChanged,
+  inMemoryPersistence,
+  initializeAuth,
+  linkWithPopup,
+  onIdTokenChanged,
   reauthenticateWithPopup,
   signInAnonymously,
+  signInWithCredential,
   signInWithPopup,
   signOut as fbSignOut,
 } from 'firebase/auth'
+import type { AuthCredential } from 'firebase/auth'
 import {
   collection,
   connectFirestoreEmulator,
@@ -52,21 +58,59 @@ if (import.meta.env.VITE_USE_EMULATORS === 'true') {
 export type User = { uid: string; name: string; email: string; photo?: string; anonymous: boolean }
 
 export function watchUser(cb: (user: User | null) => void): () => void {
-  return onAuthStateChanged(auth, (u) =>
-    cb(
-      u && {
-        uid: u.uid,
-        name: u.displayName ?? u.email ?? '',
-        email: u.email ?? '',
-        anonymous: u.isAnonymous,
-        ...(u.photoURL ? { photo: u.photoURL } : {}),
-      },
-    ),
-  )
+  // Not onAuthStateChanged: it says nothing when a guest becomes an account, as the uid stays the same.
+  return onIdTokenChanged(auth, (u) => {
+    if (!u) return cb(null)
+    // A guest who became an account has the name and picture only on the Google part of it.
+    const google = u.providerData[0]
+    const photo = u.photoURL ?? google?.photoURL
+    const email = u.email ?? google?.email ?? ''
+    cb({
+      uid: u.uid,
+      name: u.displayName ?? google?.displayName ?? email,
+      email,
+      anonymous: u.isAnonymous,
+      ...(photo ? { photo } : {}),
+    })
+  })
 }
 
+/**
+ * Signs in with Google. A guest who has played online becomes the account and
+ * keeps the uid, and with it their games and their seat in a game being played.
+ * That is not possible when the Google account has been used here before. Then
+ * the server moves the guest's games to that account before switching to it.
+ */
 export async function signIn(): Promise<void> {
-  await signInWithPopup(auth, new GoogleAuthProvider())
+  await auth.authStateReady()
+  const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null
+  if (!guest) {
+    await signInWithPopup(auth, new GoogleAuthProvider())
+    return
+  }
+  try {
+    await linkWithPopup(guest, new GoogleAuthProvider())
+  } catch (e) {
+    const known = (e as { code?: string }).code === 'auth/credential-already-in-use'
+    const credential = known ? GoogleAuthProvider.credentialFromError(e as FirebaseError) : null
+    if (!credential) throw e
+    const { claimGuest } = await import('./online')
+    // Should this fail, the user is still the guest and can try again.
+    await claimGuest(await accountToken(credential))
+    await signInWithCredential(auth, credential)
+  }
+}
+
+/** Proof of being an account, got on the side so that the guest stays signed in meanwhile. */
+async function accountToken(credential: AuthCredential): Promise<string> {
+  const side = initializeApp(firebaseOptions, 'account')
+  try {
+    const sideAuth = initializeAuth(side, { persistence: inMemoryPersistence })
+    if (import.meta.env.VITE_USE_EMULATORS === 'true') connectAuthEmulator(sideAuth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    return await (await signInWithCredential(sideAuth, credential)).user.getIdToken()
+  } finally {
+    await deleteApp(side)
+  }
 }
 
 /**

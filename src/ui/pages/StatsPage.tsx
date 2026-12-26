@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
+import { asSavedPlayers } from '../../domain/session'
 import { computeStats } from '../../domain/stats'
 import type { PlayerStats, RecordRound, Stats } from '../../domain/stats'
 import type { Player, Session, SessionPlayer } from '../../domain/types'
@@ -26,9 +27,12 @@ const tone = (n: number) => (n > 0 ? 'text-good' : n < 0 ? 'text-bad' : '')
  * Stats across the given sessions, or one of them. Shown as the second view of the history
  * page (`/history?view=stats`, with `&session=` for one session).
  */
-export function StatsView({ sessions }: { sessions: Session[] }) {
+export function StatsView({ sessions: given }: { sessions: Session[] }) {
   const players = useStore((s) => s.players)
-  const all = useStore((s) => s.sessions)
+  const stored = useStore((s) => s.sessions)
+  // The user counts as one person at the table and online.
+  const sessions = asSavedPlayers(given, players)
+  const all = asSavedPlayers(stored, players)
   const [params, setParams] = useSearchParams()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const t = useT()
@@ -38,7 +42,7 @@ export function StatsView({ sessions }: { sessions: Session[] }) {
   const scoped = sorted.find((s) => s.id === scopeId)
   const stats = computeStats(scoped ? [scoped] : sessions)
   // A player in online games goes by the name used in the session shown, or by the latest one across sessions.
-  const person = personLookup(players, scoped ? [scoped] : sessions)
+  const person = personLookup(scoped?.lobby ? [] : players, scoped ? [scoped] : sessions)
 
   // Colour follows the player, not their rank in the current view.
   // Saved players come first, then those only met in online games, in the order they turned up.

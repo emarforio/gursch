@@ -46,7 +46,8 @@ function avatarOf(v: unknown): { avatar?: string } {
 function playerOf(v: unknown): Player {
   check(isObject(v) && isText(v.id) && v.id !== '' && isText(v.name) && isNumber(v.createdAt))
   check(v.guest === undefined || typeof v.guest === 'boolean')
-  return { id: v.id, name: v.name, guest: v.guest ?? false, createdAt: v.createdAt, ...avatarOf(v.avatar) }
+  check(v.uid === undefined || isText(v.uid))
+  return { id: v.id, name: v.name, guest: v.guest ?? false, createdAt: v.createdAt, ...avatarOf(v.avatar), ...(v.uid === undefined ? {} : { uid: v.uid }) }
 }
 
 function sessionPlayerOf(v: unknown): SessionPlayer {

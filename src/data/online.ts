@@ -21,7 +21,14 @@ if (import.meta.env.VITE_USE_EMULATORS === 'true') connectFunctionsEmulator(func
 const createCall = httpsCallable<{ name: string; emoji: string; config: SessionConfig }, LobbyResult>(functions, 'createLobby')
 const lobbyCall = httpsCallable<{ code: string; op: LobbyOp }, LobbyResult>(functions, 'lobby')
 
+const claimCall = httpsCallable<{ accountToken: string }, { moved: number }>(functions, 'claimGuest')
+
 export { playerUid }
+
+/** Moves the games of the guest who is signed in to the account the token belongs to. */
+export async function claimGuest(accountToken: string): Promise<void> {
+  await claimCall({ accountToken })
+}
 
 /** Creates a lobby with this player as host. Resolves to the result, which carries the code. */
 export async function createLobby(name: string, emoji: string, config: SessionConfig): Promise<LobbyResult> {

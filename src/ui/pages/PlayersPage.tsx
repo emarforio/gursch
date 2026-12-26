@@ -73,6 +73,8 @@ export function PlayersPage() {
 
 function PlayerRow(props: { player: Player; editing: boolean; onToggle: () => void; hasPlayed: boolean }) {
   const { player, editing, onToggle, hasPlayed } = props
+  const user = useStore((s) => s.user)
+  const isMe = user !== null && player.uid === user.uid
   const repo = useStore((s) => s.repo)
   const [draft, setDraft] = useState(player.name)
   const [error, setError] = useState<string | null>(null)
@@ -101,7 +103,10 @@ function PlayerRow(props: { player: Player; editing: boolean; onToggle: () => vo
     <li className="px-3 py-2">
       <button onClick={onToggle} className="flex w-full items-center gap-3 text-left" aria-expanded={editing}>
         <Avatar name={player.name} avatar={player.avatar} />
-        <span className="flex-1 font-medium">{player.name}</span>
+        <span className="flex-1 font-medium">
+          {player.name}
+          {isMe && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
+        </span>
         <span className="text-sm text-muted">{editing ? t.common.done : t.players.edit}</span>
       </button>
 

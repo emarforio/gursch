@@ -153,6 +153,7 @@ export const en = {
     newPlayerName: 'New player name',
     guest: 'Guest',
     save: 'Save',
+    addMe: 'Add me',
     help: 'Guest adds them for now. Save also keeps them in your player list.',
   },
 
@@ -204,6 +205,9 @@ export const en = {
     bannerText: (p: number, s: number) =>
       `This device has ${playersAndSessions(p, s)} saved from before you signed in. You can also do this later from Settings.`,
     notNow: 'Not now',
+    displayName: 'Display name',
+    displayNameNote: 'Used when you add yourself to a game at the table. In an online game you still pick a new name every time.',
+    saveName: 'Save',
     deleteTitle: 'Delete account',
     deleteNote:
       'Removes your account and everything saved in it, and share links stop working. Online games you hosted disappear for the others too. This cannot be undone. You are asked to sign in with Google once more to confirm.',
@@ -301,6 +305,8 @@ export const en = {
     closedNote: 'The host has ended the game. These are the final scores.',
     remove: (name: string) => `Remove ${name}`,
     yourAvatar: 'Your avatar',
+    signInFirst: 'You can play without an account. Sign in, now or later, to get the game in your history.',
+    signInToKeep: 'Sign in to keep this game in your history.',
     settingsNote: 'Changes apply from the next round, and the others are told. The round being played keeps its settings.',
     rulesChanged: 'The host has changed the settings',
     fromNextRound: 'From the next round',

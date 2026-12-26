@@ -3,6 +3,8 @@ import type { Player, Session, SessionConfig } from '../domain/types'
 export type Settings = {
   defaultConfig: SessionConfig
   currentSessionId?: string
+  /** What others know the user by. Never used as a lobby name, which is picked anew for each game. */
+  displayName?: string
 }
 
 export type Data = {
