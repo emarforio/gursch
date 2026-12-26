@@ -54,25 +54,17 @@ if (import.meta.env.VITE_USE_EMULATORS === 'true') {
   connectFirestoreEmulator(db, '127.0.0.1', 8180)
 }
 
-/** `anonymous` is a sign-in made only to play online, without a Google account. */
-export type User = { uid: string; name: string; email: string; photo?: string; anonymous: boolean }
+/**
+ * All the app knows about who is signed in. Signing in only proves who someone
+ * is: the name, email and picture of the account used for it are never read, so
+ * they cannot end up anywhere. What others see is entered in Settings.
+ * `anonymous` is a sign-in made only to play online, without an account.
+ */
+export type User = { uid: string; anonymous: boolean }
 
 export function watchUser(cb: (user: User | null) => void): () => void {
   // Not onAuthStateChanged: it says nothing when a guest becomes an account, as the uid stays the same.
-  return onIdTokenChanged(auth, (u) => {
-    if (!u) return cb(null)
-    // A guest who became an account has the name and picture only on the Google part of it.
-    const google = u.providerData[0]
-    const photo = u.photoURL ?? google?.photoURL
-    const email = u.email ?? google?.email ?? ''
-    cb({
-      uid: u.uid,
-      name: u.displayName ?? google?.displayName ?? email,
-      email,
-      anonymous: u.isAnonymous,
-      ...(photo ? { photo } : {}),
-    })
-  })
+  return onIdTokenChanged(auth, (u) => cb(u && { uid: u.uid, anonymous: u.isAnonymous }))
 }
 
 /**

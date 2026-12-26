@@ -133,7 +133,7 @@ Rounds are embedded in the session document. A round is a few hundred bytes, so 
 ### Firestore layout
 
 ```
-users/{uid}                    settings: default SessionConfig, display name
+users/{uid}                    settings: default SessionConfig, display name, picture
 users/{uid}/players/{playerId}
 sessions/{sessionId}
 lobbies/{code}                 online game: public table and members, see "Online play"
@@ -397,8 +397,9 @@ Planned with Erik on 2026-12-26. Signing in stays optional: keeping score works 
 2. **Accounts** — built on 2026-12-26:
    - *Guest upgrade.* Signing in on a device where the user has played as a guest links the anonymous user to Google (`signIn` in `firebase.ts`). The uid stays the same, so past online games and a seat in a running game follow. When that Google account has been used in the app before, the function `claimGuest` moves the guest's games to it instead: it replaces the guest's uid in every lobby, hand and session (`claim.ts`), also in the middle of a game. The guest makes the request with a token of the account, so whoever asks holds both sign-ins, and the app switches account only once the move is done. A table where the account already has a seat is left alone.
    - The lobby suggests signing in before joining, and again when the game is over.
-   - *Display name*, set in Settings and stored as `displayName` in the user's settings. Until it is set, it is the first name of the Google account. It is never filled in as a lobby name.
-   - *Add myself to a table game.* "Add me" in the seating makes a saved player with the display name and links it to the account (`uid` on `Player`). A new display name also renames that player, unless it has a name of its own.
+   - *Google is only for signing in.* The app never reads the name, email or picture of the Google account: `User` in `firebase.ts` is a uid and whether it is a guest, nothing more. So nothing can leak, and another way of signing in can be added without touching the rest.
+   - *Display name and picture*, entered in Settings and stored as `displayName` and `avatar` in the user's settings. Both start empty. The display name is never filled in as a lobby name.
+   - *Add myself to a table game.* "Add me" in the seating makes a saved player with the display name and picture and links it to the account (`uid` on `Player`). Without a display name it asks for one first. Changing the name or picture in Settings also changes that player, unless it has its own.
    - *One person in stats.* `asSavedPlayers` puts online games under the saved player's id when stats are computed. Nothing stored changes. Stats for one online game still show the lobby names.
 3. **Friends** — not decided. Erik wants to try the online history first. The idea so far:
    - It would do two things: put table games in each other's history, and show your own nickname for a friend in online games and stats.

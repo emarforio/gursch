@@ -154,6 +154,8 @@ export const en = {
     guest: 'Guest',
     save: 'Save',
     addMe: 'Add me',
+    myName: 'What should you be called?',
+    myNameNote: 'Saved as your display name. You can change it in Settings.',
     help: 'Guest adds them for now. Save also keeps them in your player list.',
   },
 
@@ -187,7 +189,6 @@ export const en = {
 
   account: {
     title: 'Account',
-    signedIn: 'Signed in',
     notConfigured: 'Sync is not set up in this build. Everything is saved on this device only, and the app works the same otherwise.',
     synced: 'Your players and sessions are saved to this account and kept in sync on every device where you sign in.',
     syncProblem: (message: string) => `Sync problem: ${message}`,
@@ -208,6 +209,7 @@ export const en = {
     displayName: 'Display name',
     displayNameNote: 'Used when you add yourself to a game at the table. In an online game you still pick a new name every time.',
     saveName: 'Save',
+    privacyNote: 'Google is only used to sign in. Your name, email and picture there are not used or shown in the app.',
     deleteTitle: 'Delete account',
     deleteNote:
       'Removes your account and everything saved in it, and share links stop working. Online games you hosted disappear for the others too. This cannot be undone. You are asked to sign in with Google once more to confirm.',

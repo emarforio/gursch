@@ -6,15 +6,13 @@ import { deleteAccount, localRepo, signOut, snapshotOf, SYNC_UNREACHABLE, useSto
 import { isOwn } from '../../domain/session'
 import { setLanguageChoice, useLanguage, useT } from '../../i18n'
 import type { LanguageChoice } from '../../i18n'
-import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { Segmented } from '../components/Controls'
+import { Profile } from '../components/Profile'
 import { SignInButton } from '../components/SignInButton'
 import { Flag } from '../components/Flag'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
-import { MAX_NAME } from '../../domain/game/lobby'
-import { displayName } from '../me'
 import { setThemeChoice, useTheme } from '../theme'
 import type { ThemeChoice } from '../theme'
 import { setKeepAwake, useKeepAwake, wakeLockSupported } from '../wakeLock'
@@ -92,14 +90,7 @@ export function SettingsPage() {
         <p className="mt-2 text-muted">{t.account.notConfigured}</p>
       ) : user ? (
         <>
-          <div className="mt-2 flex items-center gap-3 rounded-xl bg-surface p-3">
-            <Avatar name={user.name || t.account.signedIn} avatar={user.photo} size={44} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">{user.name || t.account.signedIn}</div>
-              <div className="truncate text-sm text-muted">{user.email}</div>
-            </div>
-          </div>
-          <DisplayName />
+          <Profile uid={user.uid} />
           <p className="mt-3 text-muted">{t.account.synced}</p>
           {syncMessage && (
             <p className="mt-3 text-bad" role="alert">
@@ -274,49 +265,6 @@ function DeleteAccount() {
       )}
       {outcome}
     </>
-  )
-}
-
-/** The name others know the user by, and the one used when they add themselves to a game. */
-function DisplayName() {
-  const t = useT()
-  const user = useStore((s) => s.user)!
-  const settings = useStore((s) => s.settings)
-  const players = useStore((s) => s.players)
-  const repo = useStore((s) => s.repo)
-  const current = displayName(user, settings)
-  const [draft, setDraft] = useState(current)
-  const clean = draft.trim()
-
-  function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (!clean || clean === current) return
-    repo.saveSettings({ ...settings, displayName: clean })
-    // The user's own player follows, unless they have given it a name of its own.
-    for (const p of players) if (p.uid === user.uid && p.name === current) repo.savePlayer({ ...p, name: clean })
-    setDraft(clean)
-  }
-
-  return (
-    <form onSubmit={save} className="mt-4">
-      <label htmlFor="display-name" className="font-semibold">
-        {t.account.displayName}
-      </label>
-      <div className="mt-2 flex gap-2">
-        <input
-          id="display-name"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_NAME}
-          autoComplete="nickname"
-          className="h-11 min-w-0 flex-1 rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent"
-        />
-        <Button type="submit" disabled={!clean || clean === current}>
-          {t.account.saveName}
-        </Button>
-      </div>
-      <p className="mt-1 text-sm text-muted">{t.account.displayNameNote}</p>
-    </form>
   )
 }
 

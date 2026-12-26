@@ -147,6 +147,8 @@ export const sv: Dictionary = {
     guest: 'Gäst',
     save: 'Spara',
     addMe: 'Lägg till mig',
+    myName: 'Vad vill du kallas?',
+    myNameNote: 'Sparas som ditt visningsnamn. Du kan ändra det under Inställningar.',
     help: 'Gäst lägger till personen för den här gången. Spara lägger också till personen i din spelarlista.',
   },
 
@@ -180,7 +182,6 @@ export const sv: Dictionary = {
 
   account: {
     title: 'Konto',
-    signedIn: 'Inloggad',
     notConfigured:
       'Synkning är inte inställd i den här versionen. Allt sparas bara på den här enheten, och appen fungerar i övrigt som vanligt.',
     synced: 'Dina spelare och sessioner sparas i det här kontot och hålls synkade på alla enheter där du loggar in.',
@@ -202,6 +203,7 @@ export const sv: Dictionary = {
     displayName: 'Visningsnamn',
     displayNameNote: 'Används när du lägger till dig själv i ett spel vid bordet. I onlinespel väljer du fortfarande ett nytt namn varje gång.',
     saveName: 'Spara',
+    privacyNote: 'Google används bara för att logga in. Ditt namn, din e-post och din bild där används eller visas inte i appen.',
     deleteTitle: 'Ta bort kontot',
     deleteNote:
       'Tar bort ditt konto och allt som är sparat i det, och delningslänkar slutar fungera. Onlinespel där du var värd försvinner även för de andra. Det går inte att ångra. Du får logga in med Google en gång till för att bekräfta.',

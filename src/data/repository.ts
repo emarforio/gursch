@@ -5,6 +5,8 @@ export type Settings = {
   currentSessionId?: string
   /** What others know the user by. Never used as a lobby name, which is picked anew for each game. */
   displayName?: string
+  /** The user's picture, a data URL like a player's. */
+  avatar?: string
 }
 
 export type Data = {
