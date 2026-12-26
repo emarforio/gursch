@@ -8,7 +8,7 @@ import { playSet } from '../sound'
 /**
  * The celebration when a doffel, troffel or foffel takes the lead. It grows
  * with how rare the set is: a few stars round a doffel, more and the name for a
- * troffel, and stars over the whole table and a shake for a foffel.
+ * troffel, and stars over the whole table for a foffel.
  */
 
 export type Burst = { n: number; playerId: string; size: SetSize }

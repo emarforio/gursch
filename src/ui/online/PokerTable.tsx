@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { sortCards } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { fromSeat } from '../../domain/game/engine'
@@ -71,6 +71,51 @@ function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[]
   return faceUp === undefined ? [] : [faceUp]
 }
 
+type Spots = { x: number; y: number; down: number; side?: number }
+
+/**
+ * Where the cards lie for each number of players: percent of the table from its
+ * middle, and how far to the side a seat is (0 to 1) for its cards to spread
+ * downwards. Found by trying positions for the fewest overlaps between cards,
+ * seats and piles, on a phone and on a large table, with one to four cards each.
+ * `side` puts all the cards at the sides at that height instead.
+ */
+const SPOTS: Record<number, Spots> = {
+  2: { x: 13, y: 22, down: 0.65 },
+  // Beside the piles instead of right below the seats, as there is nobody else at the sides.
+  3: { x: 17, y: 22, down: 0.65, side: 2 },
+  4: { x: 12.5, y: 22, down: 0.65 },
+  5: { x: 13, y: 24.5, down: 0.65 },
+  6: { x: 12.5, y: 25, down: 0.65 },
+  7: { x: 14, y: 26, down: 0.65 },
+  8: { x: 18, y: 21.5, down: 0.9 },
+  9: { x: 14, y: 26, down: 0.7 },
+  10: { x: 15, y: 24.5, down: 1 },
+}
+
+/** Where a player's cards lie, in percent of the table from its middle, and whether they spread downwards. */
+function spotOf(angle: number, spots: Spots): { x: number; y: number; down: boolean } {
+  const down = Math.abs(Math.cos(angle)) > spots.down
+  return { x: spots.x * Math.cos(angle), y: down && spots.side !== undefined ? spots.side : spots.y * Math.sin(angle), down }
+}
+
+const fromMiddle = ({ x, y }: { x: number; y: number }): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
+
+/** Whether the table is wide enough for large cards with five or six players. */
+function useRoomy(box: RefObject<HTMLElement | null>): boolean {
+  const [roomy, setRoomy] = useState(false)
+  useLayoutEffect(() => {
+    const table = box.current
+    if (!table) return
+    const measure = () => setRoomy(table.clientWidth >= 420)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(table)
+    return () => watch.disconnect()
+  }, [box])
+  return roomy
+}
+
 /** Where the seats are: percent of the table from its middle. */
 const SEAT_X = 36
 const SEAT_Y = 43
@@ -80,9 +125,9 @@ const SEAT_Y = 43
  * hand below the table for this player's own. In percent of the table's width,
  * which is as wide as it is high.
  */
-function slideFrom(angle: number, spotX: number, spotY: number, own: boolean): CSSProperties {
-  const x = own ? 0 : (SEAT_X - spotX) * Math.cos(angle)
-  const y = own ? 60 : (SEAT_Y - spotY) * Math.sin(angle)
+function slideFrom(angle: number, spot: { x: number; y: number }, own: boolean): CSSProperties {
+  const x = own ? 0 : SEAT_X * Math.cos(angle) - spot.x
+  const y = own ? 60 : SEAT_Y * Math.sin(angle) - spot.y
   return { '--slide-x': `${x}cqw`, '--slide-y': `${y}cqw` } as CSSProperties
 }
 
@@ -153,15 +198,18 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
-  const crowded = order.length > 6
-  const size: CardSize = crowded ? 'xs' : 'sm'
-  // Cards lie between each seat and the deck: close to the middle, clear of the name tags.
-  const [spotX, spotY] = crowded ? [18, 24] : [13, 19]
+  const box = useRef<HTMLDivElement>(null)
+  const roomy = useRoomy(box)
+  // Cards lie between each seat and the piles in the middle, clear of both.
+  const spotAt = (i: number) => spotOf(seatAngle(i, order.length), SPOTS[order.length] ?? SPOTS[10]!)
 
   const current = game.phase === 'play' ? game.trick : null
   const between = current !== null && current.required === 0
   // The cards on the table: the trick being played, or the one just finished.
   const shown = game.phase === 'over' || between ? game.lastTrick : current
+  // Large cards when there is room for them: always with up to four players, and with six unless many cards lie on a small table.
+  const most = Math.max(...order.map((id) => cardsInFront(game, shown, id).length))
+  const size: CardSize = order.length <= 4 || (order.length <= 6 && roomy && most <= 2) ? 'sm' : 'xs'
   const turn = turnOf(game)
   const seatAt = (i: number) => at(seatAngle(i, order.length), SEAT_X, SEAT_Y)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
@@ -171,7 +219,6 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const bursts = useSetEffects({ game, placed })
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
-  const box = useRef<HTMLDivElement>(null)
   const seats = useRef(new Map<string, HTMLElement>())
   const [mark, setMark] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   useLayoutEffect(() => {
@@ -194,7 +241,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   return (
     <>
       {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
-      <div ref={box} className={`relative isolate mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size] ${bursts.some((b) => b.size === 4) ? 'table-shake' : ''}`}>
+      <div ref={box} className={`relative isolate mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size]`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
@@ -216,6 +263,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
           // The outline marks the cards leading the trick, or the ones that took it. It waits for cards on their way.
           const took = game.phase === 'play' && placed?.playerId !== id && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
+          // Several cards spread downwards at the sides, where there is little room between the seat and the piles.
+          const spot = spotAt(i)
           return (
             <div key={id}>
               {(cards.length > 0 || taken) && (
@@ -224,7 +273,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                   onClick={open}
                   aria-label={t.play.seatPlays(name)}
                   className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
-                  style={at(angle, spotX, spotY)}
+                  style={fromMiddle(spot)}
                 >
                   {/* What the player took in an open trade, so nobody misses whether they took anything. */}
                   {taken && (
@@ -235,12 +284,12 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                     </span>
                   )}
                   {cards.length > 0 && (
-                    <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
+                    <span className={`flex rounded-md p-0.5 ${spot.down ? 'flex-col' : ''} ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
                         <span
                           key={c}
-                          className={`${k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
-                          style={slideFrom(angle, spotX, spotY, id === me)}
+                          className={`${k > 0 ? (spot.down ? (size === 'sm' ? '-mt-7.5' : '-mt-5.25') : size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
+                          style={slideFrom(angle, spot, id === me)}
                         >
                           <CardFace card={c} size={size} />
                         </span>
@@ -265,7 +314,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
             </div>
           )
         })}
-        <SetEffects bursts={bursts} nameOf={nameOf} place={(id) => at(seatAngle(order.indexOf(id), order.length), spotX, spotY)} />
+        <SetEffects bursts={bursts} nameOf={nameOf} place={(id) => fromMiddle(spotAt(order.indexOf(id)))} />
         <EmoteBubbles shown={emotes} seats={order} nameOf={nameOf} place={seatAt} />
         {me && <EmoteTray code={code} me={me} />}
       </div>
@@ -275,14 +324,14 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
 }
 
 /**
- * The deck and the discard pile side by side in the middle, face down, each
+ * The deck above the discard pile in the middle, face down, each
  * with the number of cards in it. The discard pile is only shuffled into a new
  * deck once the deck runs out. An empty pile leaves an outline.
  */
 function Piles({ deck, discard }: { deck: number; discard: number }) {
   const t = useT()
-  const back = 'flex h-10 w-7.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
-  const empty = 'h-10 w-7.5 rounded-md border-2 border-dashed border-felt-text/40'
+  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
+  const empty = 'h-8 w-6.5 rounded-md border-2 border-dashed border-felt-text/40'
   const pile = (count: number, label: string, tilt: string) => (
     <span className="flex flex-col items-center gap-0.5" role="img" aria-label={`${label}: ${t.common.cards(count)}`}>
       {count > 0 ? (
@@ -296,7 +345,7 @@ function Piles({ deck, discard }: { deck: number; discard: number }) {
     </span>
   )
   return (
-    <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-2">
+    <div data-piles className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col gap-1.5">
       {pile(deck, t.play.deck, '')}
       {pile(discard, t.play.discardPile, 'rotate-6')}
     </div>
