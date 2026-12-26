@@ -367,7 +367,7 @@ Built on 2026-12-26, so it is easier to follow who is playing and whose turn it 
 - The table is a moment behind the game. The player's own buttons are not: they can always act at once. Only the end of the round waits, so the crown, the scores and the amount owed come after the last card.
 - Opening the page, or coming back to it, shows the game as it is. The same goes when updates have been missed.
 - With "reduce motion" on, nothing slides, but the plays still come one at a time.
-- Next: stars and sounds for a doffel, troffel and foffel, growing with how rare they are.
+- A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table, a shake and a fanfare for a foffel. Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.
 
 ### Emotes
 

@@ -10,6 +10,9 @@ import type { Trick } from './trick'
  * The table shows it play by play instead, so everyone can follow.
  */
 
+/** Doffel, troffel, foffel. */
+export type SetSize = 2 | 3 | 4
+
 export type Play = { playerId: string; cards: Card[] }
 
 /** The game at one moment of the playback, and how long it is shown before the next one. */
@@ -26,10 +29,23 @@ export const SLIDE_MS = 300
 const BETWEEN_MS = 250
 /** A finished trick, before the next one starts by itself. */
 const TRICK_MS = 1000
+/** Extra time for a doffel, troffel or foffel to be celebrated, when more follows by itself. */
+const SET_MS: Record<SetSize, number> = { 2: 300, 3: 900, 4: 1700 }
 /** The last card of the round, before the winner and the loser are shown. */
 const LAST_MS = 900
 /** The most that can happen in one update: a trick is finished, and the last one plays itself. More means updates were missed. */
 const MOST_TRICKS = 2
+
+/**
+ * The size of the set just played, or null when it was none. It has to take the
+ * lead: two equal cards given away because they are the lowest are no feat.
+ */
+export function setPlayed(game: PublicGame, placed: Play | null): SetSize | null {
+  if (!placed || game.trick?.holderId !== placed.playerId) return null
+  const { cards } = placed
+  if (cards.length < 2 || cards.length > 4 || cards.some((c) => valueOf(c) !== valueOf(cards[0]!))) return null
+  return cards.length as SetSize
+}
 
 const total = (trick: Trick, id: string) => trick.plays[id]?.length ?? 0
 
@@ -87,6 +103,7 @@ export function framesBetween(before: PublicGame, after: PublicGame): Frame[] {
   let tricks = before.tricks
   let trick = before.trick ?? startTrick(seats, after.leaderId)
   const frames: Frame[] = []
+  let extra = 0
   const show = (now: Trick, placed: Play | null, ms: number) => {
     const shown = [...tricks, now]
     // Cards not yet shown on the table are still in the hands.
@@ -101,19 +118,21 @@ export function framesBetween(before: PublicGame, after: PublicGame): Frame[] {
       const next = applyPlay(trick, seats, play.playerId, play.cards)
       // The turn stays with the player until their cards have landed, and only then moves on.
       show({ ...next, turnId: play.playerId }, play, SLIDE_MS)
+      const size = setPlayed(frames.at(-1)!.game, play)
+      extra = size ? SET_MS[size] : 0
       if (next.turnId !== null) {
         trick = next
-        show(trick, null, BETWEEN_MS)
+        show(trick, null, BETWEEN_MS + extra)
       } else {
         tricks = [...tricks, next]
         trick = startTrick(seats, next.holderId)
-        show(trick, null, TRICK_MS)
+        show(trick, null, TRICK_MS + extra)
       }
     }
   }
   // The last moment is `after` itself.
   frames.pop()
   const last = frames.at(-1)
-  if (last && after.phase === 'over') last.ms = LAST_MS
+  if (last && after.phase === 'over') last.ms = LAST_MS + extra
   return frames
 }

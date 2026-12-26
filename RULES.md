@@ -162,6 +162,7 @@ Where these rules leave something open, the app plays it like this:
 - **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards from each player.
 - **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
+- **A doffel, troffel or foffel that takes the lead** in a trick is celebrated on the table, more the larger it is.
 - **Cards played at the same time**, such as the whole last trick, are shown one player at a time.
 - **At the end of a round** the winner gets a crown and the loser a sad face.
 - **With one card each**, everyone looks at their card and presses "Ready to play". Then the cards are shown one by one, starting with the player who starts.

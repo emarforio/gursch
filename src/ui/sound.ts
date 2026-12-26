@@ -96,6 +96,29 @@ export function playCard(delay = 0) {
   noise(a, a.currentTime + delay, 0.06, 2500, 1200, 0.3)
 }
 
+/** A set taking the lead: three quick rising notes for a troffel, a small fanfare for a foffel. A doffel is common, so it only has the snap of its cards. */
+export function playSet(size: 2 | 3 | 4) {
+  const a = ready()
+  if (!a || size === 2) return
+  const notes = size === 3 ? [523.25, 659.25, 783.99] : [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5]
+  const step = size === 3 ? 0.09 : 0.12
+  notes.forEach((freq, i) => {
+    const last = i === notes.length - 1
+    const at = a.currentTime + i * step
+    const length = last ? (size === 3 ? 0.45 : 0.9) : 0.16
+    const osc = a.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.value = freq
+    const gain = a.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.22, at + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+    osc.connect(gain).connect(a.destination)
+    osc.start(at)
+    osc.stop(at + length)
+  })
+}
+
 /** Your turn: a short, clear ping. Phones that can also vibrate briefly. */
 export function playTurn() {
   if (on && typeof navigator.vibrate === 'function') navigator.vibrate(60)

@@ -246,6 +246,69 @@ button {
   animation: card-slide 270ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
+/* The stars, the name and the shake for a doffel, troffel or foffel. How long they last is in SetEffects.tsx. */
+@keyframes set-star {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(calc(var(--star-x) * 0.85), calc(var(--star-y) * 0.85)) rotate(calc(var(--star-turn) * 0.6)) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--star-x), var(--star-y)) rotate(var(--star-turn)) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.set-star {
+  animation: set-star 900ms cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+
+@keyframes set-name {
+  0% {
+    transform: translateY(-50%) scale(0.2) rotate(-12deg);
+    opacity: 0;
+  }
+  14% {
+    transform: translateY(-50%) scale(1.15) rotate(-5deg);
+    opacity: 1;
+  }
+  22%,
+  80% {
+    transform: translateY(-50%) scale(1) rotate(-5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-50%) scale(1.08) rotate(-5deg);
+    opacity: 0;
+  }
+}
+
+.set-name {
+  transform: translateY(-50%) rotate(-5deg);
+  animation: set-name 1600ms ease-out both;
+  -webkit-text-stroke: 0.09em #451a03;
+  paint-order: stroke fill;
+}
+
+/* Less than the page's margin, so nothing scrolls. */
+@keyframes table-shake {
+  20%,
+  60% {
+    transform: translate(-6px, 2px) rotate(-0.6deg);
+  }
+  40%,
+  80% {
+    transform: translate(6px, -2px) rotate(0.6deg);
+  }
+}
+
+.table-shake {
+  animation: table-shake 420ms ease-in-out;
+}
+
 /* The bottom bar's prompt when it is your turn. */
 @keyframes your-turn {
   0% {
@@ -307,9 +370,14 @@ button {
   .turn-marker {
     transition: none;
   }
+  .set-star {
+    display: none;
+  }
   .turn-marker[data-mine='true'],
   .your-turn,
   .card-slide,
+  .set-name,
+  .table-shake,
   .emote,
   .live-dot {
     animation: none;

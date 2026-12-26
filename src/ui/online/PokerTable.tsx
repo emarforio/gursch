@@ -16,6 +16,7 @@ import { Icon } from '../components/Icon'
 import { fmtSigned } from '../format'
 import { CardFace, CardTag } from './CardFace'
 import { EmoteBubbles, EmoteTray, useEmotes } from './Emotes'
+import { SetEffects, useSetEffects } from './SetEffects'
 import type { CardSize } from './CardFace'
 
 type Props = {
@@ -167,6 +168,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
   const emotes = useEmotes(code, me)
+  const bursts = useSetEffects({ game, placed })
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
   const box = useRef<HTMLDivElement>(null)
@@ -191,7 +193,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
 
   return (
     <>
-      <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size]">
+      <div ref={box} className={`relative mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size] ${bursts.some((b) => b.size === 4) ? 'table-shake' : ''}`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
@@ -262,6 +264,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
             </div>
           )
         })}
+        <SetEffects bursts={bursts} nameOf={nameOf} place={(id) => at(seatAngle(order.indexOf(id), order.length), spotX, spotY)} />
         <EmoteBubbles shown={emotes} seats={order} nameOf={nameOf} place={seatAt} />
         {me && <EmoteTray code={code} me={me} />}
       </div>

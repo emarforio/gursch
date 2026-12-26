@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { apply, newRound, publicView } from './engine'
 import type { PublicGame } from './engine'
-import { framesBetween } from './playback'
-import { legalPlays } from './trick'
+import { framesBetween, setPlayed } from './playback'
+import { applyPlay, legalPlays, startTrick } from './trick'
 
 function seeded(seed: number): () => number {
   let x = seed
@@ -77,5 +77,33 @@ describe('framesBetween', () => {
     const games = updates(3, 7, 9)
     const start = games.find((g) => g.phase === 'play')!
     expect(framesBetween(start, games.at(-1)!)).toEqual([])
+  })
+})
+
+describe('setPlayed', () => {
+  const seats = ['a', 'b']
+  const game = updates(2, 4, 1).find((g) => g.phase === 'play')!
+  // A card is suit * 13 + (value - 2).
+  const card = (value: number, suit: number) => suit * 13 + value - 2
+  const after = (...plays: [string, number[]][]) => {
+    let trick = startTrick(seats, 'a')
+    for (const [id, cards] of plays) trick = applyPlay(trick, seats, id, cards)
+    const [playerId, cards] = plays.at(-1)!
+    return setPlayed({ ...game, trick }, { playerId, cards })
+  }
+
+  it('tells a doffel, a troffel and a foffel', () => {
+    expect(after(['a', [card(8, 0)]])).toBeNull()
+    expect(after(['a', [card(8, 0), card(8, 1)]])).toBe(2)
+    expect(after(['a', [card(8, 0)]], ['b', [card(9, 0), card(9, 1), card(9, 2)]])).toBe(3)
+    expect(after(['a', [0, 13, 26, 39]])).toBe(4)
+    expect(setPlayed(game, null)).toBeNull()
+  })
+
+  it('does not count cards that do not take the lead', () => {
+    const jacks: [string, number[]] = ['a', [card(11, 0), card(11, 1)]]
+    expect(after(jacks, ['b', [card(3, 0), card(3, 1)]])).toBeNull()
+    expect(after(jacks, ['b', [card(12, 0), card(13, 1)]])).toBeNull()
+    expect(after(jacks, ['b', [card(11, 2), card(11, 3)]])).toBe(2)
   })
 })
