@@ -193,7 +193,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
 
   return (
     <>
-      <div ref={box} className={`relative mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size] ${bursts.some((b) => b.size === 4) ? 'table-shake' : ''}`}>
+      {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
+      <div ref={box} className={`relative isolate mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size] ${bursts.some((b) => b.size === 4) ? 'table-shake' : ''}`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
