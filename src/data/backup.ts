@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG } from '../domain/types'
+import { detached } from '../domain/session'
 import type { DealRule, Player, Round, Session, SessionConfig, SessionPlayer } from '../domain/types'
 import type { Data } from './repository'
 
@@ -9,10 +10,10 @@ export type BackupError = 'notABackup' | 'damaged' | 'tooNew'
 
 /**
  * The data as the text of a backup file. Sharing is tied to an account, so
- * sessions are written without their owner and as not shared.
+ * sessions are written without their owner or lobby and as not shared.
  */
 export function exportBackup(data: Data, now = Date.now()): string {
-  const sessions = data.sessions.map(({ ownerUid: _owner, ...s }) => ({ ...s, shared: false }))
+  const sessions = data.sessions.map(detached)
   return JSON.stringify({ app: APP, version: VERSION, exportedAt: now, players: data.players, sessions, settings: data.settings }, null, 2)
 }
 
@@ -93,7 +94,6 @@ function sessionOf(v: unknown): Session {
   check(isObject(v) && isText(v.id) && v.id !== '' && isText(v.name) && isNumber(v.createdAt) && isIds(v.seats))
   check(v.endedAt === undefined || isNumber(v.endedAt))
   check(v.dealOverride === undefined || isNumber(v.dealOverride))
-  check(v.lobby === undefined || isText(v.lobby))
   return {
     id: v.id,
     name: v.name,
@@ -104,7 +104,6 @@ function sessionOf(v: unknown): Session {
     players: list(v.players).map(sessionPlayerOf),
     seats: v.seats,
     ...(v.dealOverride === undefined ? {} : { dealOverride: v.dealOverride }),
-    ...(v.lobby === undefined ? {} : { lobby: v.lobby }),
     rounds: list(v.rounds).map(roundOf),
   }
 }

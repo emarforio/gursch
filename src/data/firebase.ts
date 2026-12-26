@@ -26,6 +26,7 @@ import {
   persistentMultipleTabManager,
   query,
   setDoc,
+  updateDoc,
   where,
 } from 'firebase/firestore'
 import { DEFAULT_CONFIG } from '../domain/types'
@@ -104,9 +105,11 @@ export async function deleteAccount(confirmed: { googleToken?: string }): Promis
   if (!user) throw new Error('Not signed in')
   const [players, sessions] = await Promise.all([
     getDocsFromServer(collection(db, 'users', user.uid, 'players')),
-    getDocsFromServer(query(collection(db, 'sessions'), where('ownerUid', '==', user.uid))),
+    getDocsFromServer(query(collection(db, 'sessions'), where('participants', 'array-contains', user.uid))),
   ])
-  await Promise.all([...players.docs, ...sessions.docs].map((d) => deleteDoc(d.ref)))
+  // Games someone else hosted are not this user's to delete.
+  const own = sessions.docs.filter((d) => (d.data() as Session).ownerUid === user.uid)
+  await Promise.all([...players.docs, ...own].map((d) => deleteDoc(d.ref)))
   await deleteDoc(doc(db, 'users', user.uid))
   await deleteUser(user)
   if (confirmed.googleToken) {
@@ -139,7 +142,7 @@ export type CloudRepository = Repository & { close(): void }
  * Firestore layout:
  *   users/{uid}                  settings
  *   users/{uid}/players/{id}     saved players
- *   sessions/{id}                sessions, with ownerUid
+ *   sessions/{id}                sessions, with ownerUid and participants
  */
 export function createFirestoreRepo(uid: string, onError: (message: string) => void): CloudRepository {
   let players: Player[] | null = null
@@ -177,7 +180,7 @@ export function createFirestoreRepo(uid: string, onError: (message: string) => v
       fail,
     ),
     onSnapshot(
-      query(sessionsCol, where('ownerUid', '==', uid)),
+      query(sessionsCol, where('participants', 'array-contains', uid)),
       (snap) => {
         sessions = snap.docs.map((d) => d.data() as Session).sort((a, b) => a.createdAt - b.createdAt)
         emit()
@@ -195,7 +198,8 @@ export function createFirestoreRepo(uid: string, onError: (message: string) => v
     // setDoc without merge replaces the document, so removed optional fields really disappear.
     savePlayer: (p) => write(setDoc(doc(playersCol, p.id), p)),
     deletePlayer: (id) => write(deleteDoc(doc(playersCol, id))),
-    saveSession: (s) => write(setDoc(doc(sessionsCol, s.id), { ...s, ownerUid: uid })),
+    saveSession: (s) => write(setDoc(doc(sessionsCol, s.id), { ...s, ownerUid: uid, participants: s.participants ?? [uid] })),
+    setShared: (s, shared) => write(updateDoc(doc(sessionsCol, s.id), { shared })),
     deleteSession: (id) => write(deleteDoc(doc(sessionsCol, id))),
     saveSettings: (s) => write(setDoc(userDoc, s)),
     close() {

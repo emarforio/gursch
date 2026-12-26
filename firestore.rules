@@ -12,21 +12,37 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId} {
+      function isOwner() {
+        return request.auth != null && resource.data.ownerUid == request.auth.uid;
+      }
+      function takesPart() {
+        return request.auth != null && request.auth.uid in resource.data.participants;
+      }
+
       // Anyone with the link can open a shared session, but nobody can browse for them.
-      allow get: if resource.data.shared == true
-                 || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      allow get: if resource.data.shared == true || takesPart();
 
-      // Listing only works for your own sessions (the app queries by ownerUid).
-      allow list: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      // Listing only works for sessions in your own history (the app queries by participants).
+      allow list: if takesPart();
 
-      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      // A device can only save table games, and only in its own user's history. Online games,
+      // the ones with a lobby, are written by the server function for everyone at the table.
+      allow create: if request.auth != null
+                    && request.resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.participants == [request.auth.uid]
+                    && !('lobby' in request.resource.data);
 
-      // Only the owner can change a session, and ownership cannot be handed over.
-      allow update: if request.auth != null
-                    && resource.data.ownerUid == request.auth.uid
-                    && request.resource.data.ownerUid == request.auth.uid;
+      // Only the owner can change a session, and who owns it and sees it stays as it is.
+      // In an online game the owner can only turn sharing on and off.
+      allow update: if isOwner()
+                    && request.resource.data.ownerUid == resource.data.ownerUid
+                    && request.resource.data.participants == resource.data.participants
+                    && ('lobby' in resource.data
+                        ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared'])
+                        : !('lobby' in request.resource.data));
 
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      // Deleting removes it from everyone's history.
+      allow delete: if isOwner();
     }
 
     // Online games. The server function (functions/) deals and writes everything here

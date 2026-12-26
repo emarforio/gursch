@@ -33,6 +33,7 @@ export type Lobby = {
   hostUid: string
   status: LobbyStatus
   createdAt: number
+  /** The deal and money settings the host has chosen. Changed during the game, they apply from the next round. */
   config: SessionConfig
   /** Everyone who has joined, by uid. */
   members: Record<string, Member>
@@ -184,6 +185,31 @@ export function newLobby(id: string, hostUid: string, host: Pick<Member, 'name' 
   }
 }
 
+/** Whether the settings that can change during a game are the same. The start cards only matter for the first deal. */
+export function sameRules(a: SessionConfig, b: SessionConfig): boolean {
+  return (
+    a.formula === b.formula &&
+    a.dealRule.mode === b.dealRule.mode &&
+    a.dealRule.fixed === b.dealRule.fixed &&
+    a.dealRule.capBelowMax === b.dealRule.capBelowMax
+  )
+}
+
+/** The session with the lobby's current settings, for the rounds to come. */
+function withRules(session: Session, config: SessionConfig): Session {
+  return sameRules(session.config, config) ? session : { ...session, config: { ...config, startCards: session.config.startCards } }
+}
+
+/** The game as it is saved in the history of everyone at the table when it starts. */
+export function historyRecord(lobby: Lobby, session: Session): Session {
+  return { ...session, ownerUid: lobby.hostUid, participants: [...session.seats], lobby: lobby.id }
+}
+
+/** What changes in the history during the game. The rest, such as whether it is shared, belongs to the host. */
+export function historyUpdate(session: Session): Partial<Session> {
+  return { rounds: session.rounds, config: session.config, ...(session.endedAt === undefined ? {} : { endedAt: session.endedAt }) }
+}
+
 /** The hands whose cards or new cards differ between two states of the game. */
 function changedHands(before: GameState | null, after: GameState | null): Record<string, HandDoc> {
   const out: Record<string, HandDoc> = {}
@@ -275,8 +301,9 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
 
     case 'config': {
       needHost()
-      needOpen()
-      return done({ ...lobby, config: op.config })
+      // A round being played keeps the settings it started with. Once it is over they count for the next one.
+      const session = lobby.session && state?.phase === 'over' ? withRules(lobby.session, op.config) : lobby.session
+      return done({ ...lobby, config: op.config, session })
     }
 
     case 'start': {
@@ -318,9 +345,9 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
       if (!lobby.seats.includes(uid)) fail('notMember')
       // Several players may press it at once: only the first deals.
       if (lobby.status !== 'playing' || op.round !== lobby.round || state?.phase !== 'over' || !lobby.session) return unchanged
-      const session = lobby.session
+      const session = withRules(lobby.session, lobby.config)
       const next = newRound(session.seats, currentDeal(session), ctx.random)
-      return done({ ...lobby, round: lobby.round + 1, game: publicView(next) }, next)
+      return done({ ...lobby, session, round: lobby.round + 1, game: publicView(next) }, next)
     }
 
     case 'end': {

@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
+import { isOwn } from '../../domain/session'
 import type { SessionConfig } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Button } from '../components/Button'
@@ -18,6 +19,7 @@ export function SessionPage() {
   const sessions = useStore((s) => s.sessions)
   const settings = useStore((s) => s.settings)
   const repo = useStore((s) => s.repo)
+  const uid = useStore((s) => s.user?.uid ?? null)
   const session = sessions.find((s) => s.id === id)
   const t = useT()
 
@@ -37,8 +39,11 @@ export function SessionPage() {
   const isCurrent = settings.currentSessionId === session.id && !ended
   const otherRunning = sessions.some((s) => s.id === settings.currentSessionId && s.id !== session.id && !s.endedAt)
   const rounds = session.rounds.length
-  // An online game is run by its lobby: the deal, the money and the players are changed there, not here.
+  // An online game is run by its lobby, and the server keeps its score: nothing about it is changed here.
   const online = session.lobby !== undefined
+  // Someone else's game is in the history because this user played in it. It can only be looked at.
+  const own = isOwn(session, uid)
+  const editable = own && !online
 
   function setConfig(config: SessionConfig) {
     repo.saveSession({ ...session!, config })
@@ -71,7 +76,9 @@ export function SessionPage() {
       <h1 className="text-2xl font-bold">{session.name}</h1>
       <p className="mt-1 text-muted">
         {fmtDate(session.createdAt)} · {t.common.rounds(rounds)} · {ended ? t.common.ended : t.common.inProgress}
+        {online && ` · ${t.history.online}`}
       </p>
+      {!own && <p className="mt-1 text-sm text-muted">{t.session.hostedBy(person(session.ownerUid!).name)}</p>}
 
       {online && !ended && (
         <Link
@@ -104,11 +111,11 @@ export function SessionPage() {
       <SettleUp session={session} person={person} />
 
       <h2 className="mt-6 mb-2 font-semibold">{t.common.scores}</h2>
-      <ScoreTable session={session} person={person} onPickRound={(rid) => navigate(`/session/${session.id}/round/${rid}`)} />
+      <ScoreTable session={session} person={person} onPickRound={editable ? (rid) => navigate(`/session/${session.id}/round/${rid}`) : undefined} />
 
-      <SharePanel session={session} />
+      {own && <SharePanel session={session} />}
 
-      {!ended && !online && (
+      {!ended && editable && (
         <details className="mt-6 rounded-xl bg-surface">
           <summary className="cursor-pointer px-3 py-3 font-semibold">{t.common.dealAndMoney}</summary>
           <div className="border-t border-line px-3 py-4">
@@ -122,21 +129,22 @@ export function SessionPage() {
       )}
 
       <div className="mt-6 flex flex-wrap gap-2">
-        {!ended && !online && (
+        {!ended && editable && (
           <Link to={`/session/${session.id}/seating`} className="flex h-9 items-center gap-1.5 rounded-lg bg-sunken px-3 text-sm font-medium">
             <Icon name="players" size={16} />
             {t.session.changePlayers}
           </Link>
         )}
-        {!ended && <ConfirmButton label={t.session.end} onConfirm={end} icon="flag" />}
-        {ended && !otherRunning && (
+        {!ended && editable && <ConfirmButton label={t.session.end} onConfirm={end} icon="flag" />}
+        {ended && editable && !otherRunning && (
           <Button size="sm" className="flex items-center gap-1.5" onClick={reopen}>
             <Icon name="redeal" size={16} />
             {t.session.reopen}
           </Button>
         )}
-        <ConfirmButton label={t.session.delete} onConfirm={remove} danger icon="trash" />
+        {own && <ConfirmButton label={t.session.delete} onConfirm={remove} danger icon="trash" />}
       </div>
+      {own && online && <p className="mt-2 text-sm text-muted">{t.session.deleteOnlineNote}</p>}
     </section>
   )
 }

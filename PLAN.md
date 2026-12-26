@@ -8,7 +8,7 @@ Read `RULES.md` before working on anything. It is the source of truth for game r
 
 - Works well on mobile first, and on desktop.
 - Fully usable without logging in. Data is kept in `localStorage`.
-- Logging in only adds sync across devices and live session sharing. Playing online needs a connection. Hosting a game needs a Google account; joining one does not, as players are signed in anonymously.
+- Logging in only adds sync across devices, live session sharing and a history of the online games you played in. Playing online needs a connection. Hosting a game needs a Google account; joining one does not, as players are signed in anonymously.
 - No backend server of our own. Firebase provides auth, database, static hosting, and one Cloud Function that deals online games.
 - Score entry uses on-screen buttons only. The keyboard must never open during a round.
 - Score entry takes as few taps as possible: one tap per player plus one to save.
@@ -110,7 +110,8 @@ type Round = {
 
 type Session = {
   id: string
-  ownerUid?: string
+  ownerUid?: string       // the account that keeps the score; the host of an online game
+  participants?: string[] // accounts with the session in their history, always including the owner; cloud only
   name: string
   createdAt: number
   endedAt?: number
@@ -119,7 +120,7 @@ type Session = {
   players: Pick<Player, 'id' | 'name' | 'avatar'>[]   // snapshot, so viewers and old sessions render without the player list
   seats: string[]                     // current seating
   dealOverride?: number               // manual override of the suggested next deal
-  lobby?: string                      // code of the online lobby, for a game played online
+  lobby?: string                      // code of the online lobby; its score is kept by the server, so its rounds cannot be edited
   rounds: Round[]
 }
 ```
@@ -142,7 +143,7 @@ lobbies/{code}/secret/game
 Security rules:
 
 - `users/{uid}/**`: read and write only when `request.auth.uid == uid`.
-- `sessions/{id}`: create, update and delete only by `ownerUid`. `get` allowed for the owner, or for anyone when `shared == true`. `list` allowed only for the owner's own sessions.
+- `sessions/{id}`: `get` for the accounts in `participants`, or for anyone when `shared == true`. `list` only for sessions the user is a participant of. Devices create table games only, with themselves as the one participant. Only the owner can update or delete, and never change the owner or the participants. An online game (one with `lobby`) is written by the function; its owner can only turn `shared` on and off, or delete it.
 
 ### localStorage layout
 
@@ -188,6 +189,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 3. **Round entry** — the main screen, described below.
 4. **Session view** — score table per round, running balances, charts, edit or delete a round, change seating or players between rounds, change formula, share, end session. A game played online shows "Open the game table" while it is in progress, which goes back to its lobby, and leaves out the deal, money and player settings, which belong to the lobby.
 5. **History** — two views, switched at the top and kept in the URL: the sessions (`/history`) and the stats (`/history?view=stats`). The sessions are a list of past sessions, opening the same session view read-only. A session still in progress has a pulsing green dot before its name and "in progress" in green, as on the live view.
+   - A game hosted by someone else is there because the user played in it. It is read-only and says who hosted it. When there are such games, the history has a choice of All games or Hosted by me (`?games=own`), for both the sessions and the stats. Online games are marked "online".
 6. **Stats** — per session, all-time, and per player. Part of the history page since 2026-12-01 (Erik), as the two belong together; it had its own tab before. `/stats` redirects there, keeping `?session=`.
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.
 8. **Rules** — renders `RULES.md`.
@@ -296,7 +298,7 @@ Changed on 2026-11-30 at Erik's request: so that nobody can, even in theory, see
 
 `functions/src/index.ts` has two callable functions. `createLobby` makes a lobby with a new code; it refuses an anonymous sign-in, so only Google accounts host. `lobby` takes `{ code, op }` and runs one operation in a Firestore transaction: it reads the lobby and the secret game, applies the operation with `applyOp` from `src/domain/game/lobby.ts`, and writes the lobby, the secret and the hands that changed. It answers `{ ok: true }` or `{ ok: false, problem }`, so a refused move is known at once and there is no acknowledgement round trip. Simultaneous moves (everyone pressing "Ready") are serialised by the transactions.
 
-The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `seats`, `config` and `start` (host only, before the game), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
+The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `seats` and `start` (host only, before the game), `config` (host only, also during the game: a round being played keeps its settings and the change applies from the next one), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
 
 The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, shared by the app and the function). esbuild bundles the domain code into `functions/lib/index.js`; firebase.json runs the build before each deploy. CI does not deploy functions or rules: run `firebase deploy --only functions,firestore:rules` after changing them.
 
@@ -309,12 +311,12 @@ The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, sh
 | `lobbies/{code}/secret/game` | the full game state, including the deck | nobody | the function |
 
 - The code is six letters and digits that cannot be confused (no `i l o 0 1`). The link is `/lobby/{code}`.
-- When a round ends the function adds it to the session as a normal `Round` (finish, scores, tie-break starter, winner, loser, amount from the formula). The host's device copies the session into the host's own history through the repository whenever it changes: the account when signed in, the device otherwise. Players' ids in that session are their Firebase uids.
+- When a round ends the function adds it to the session as a normal `Round` (finish, scores, tie-break starter, winner, loser, amount from the formula). Players' ids in that session are their Firebase uids. The function also writes the session to `sessions/{id}`, see "Shared online history".
 - Settings the host edits are sent once typing pauses, so a half-written formula is never refused mid-edit.
 
 ### Sign-in
 
-Only players signed in with Google can create a lobby, so the host's game is kept in their account. The function enforces it. Players without a Google account are signed in anonymously when they join a lobby (`playerUid()` in `firebase.ts`). An anonymous sign-in never becomes the app's account: the store keeps `user` null and stays on the device's data, and keeps the uid separately as `playerUid`.
+Only players signed in with Google can create a lobby, so every online game has an owner. The function enforces it. Players without a Google account are signed in anonymously when they join a lobby (`playerUid()` in `firebase.ts`). An anonymous sign-in never becomes the app's account: the store keeps `user` null and stays on the device's data, and keeps the uid separately as `playerUid`.
 
 ### The engine
 
@@ -351,6 +353,8 @@ Only players signed in with Google can create a lobby, so the host's game is kep
 - With more than six players the cards on the table are smaller. The hand is a row that overlaps when it does not fit.
 - The layout does not jump while playing. The bottom bar keeps fixed room for the prompt, the hand and an error line, and within a phase its buttons stay in place and are disabled when there is nothing to do, instead of appearing and disappearing. Notices sit below the table so they never push it down.
 
+- The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
+
 ### How the app reads the rules
 
 Where `RULES.md` leaves something open, the app does the following. These are listed for players in the "Playing online" section of `RULES.md`.
@@ -368,10 +372,45 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 - With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played and shown at once.
 - When the cards a player must play are their whole hand, such as their last card, the app plays them without asking (`playForced` in `engine.ts`).
 
+### Shared online history
+
+Built on 2026-12-26. An online game is one session document that everyone who was seated has in their history. No friendship is needed: each player joined the lobby themselves, and the server dealt the cards and recorded the scores.
+
+- The function creates `sessions/{id}` when the game starts, with the host as `ownerUid` and the uid of everyone seated in `participants`, and updates its rounds, settings and end in the same transaction as the lobby (`historyRecord` and `historyUpdate` in `lobby.ts`). It never touches `shared` after that.
+- The app shows the sessions where `participants` contains the user.
+- Guests' anonymous uids are in `participants` too, so that their games can follow them once a guest can be upgraded to an account.
+- Nobody can edit the rounds of an online game, not even the host. The host can delete it, also while it is being played, and it is then gone for everyone. The game itself goes on.
+- Deleting an account deletes the games it hosted for everyone. Games hosted by others stay with them.
+- A backup, and the copy kept when deleting an account, holds only the user's own games. An online game in it becomes an ordinary session, since only the server can vouch for its scores.
+
 ### Not built yet
 
-- Changing the seating or the deal between rounds, and players joining or leaving once the game has started. The host can end the game and start a new lobby.
+- Changing the seating or overriding the next deal between rounds, and players joining or leaving once the game has started. The host can end the game and start a new lobby.
 - Removing old lobbies. They hold names and scores only.
+
+## Accounts and friends
+
+Planned with Erik on 2026-12-26. Signing in stays optional: keeping score works without it, and guests can join lobbies. Google is the only way to sign in for now. The database can be wiped, so no migrations are needed.
+
+1. **Shared online history** — built, see "Shared online history" above.
+2. **Accounts** — next:
+   - *Guest upgrade.* Signing in on a device where the user has played as a guest links the anonymous account to Google and keeps its uid, so past online games follow. It cannot work when that Google account has been used in the app before; then it is a plain sign-in. Today signing in replaces the anonymous user, which also loses a seat in a running game.
+   - *Display name*, set in Settings. It is never filled in as a lobby name.
+   - *Add myself to a table game.* A signed-in user can add themselves to the seating with one tap, instead of making a custom player or guest. The player is linked to their account (`uid` on `Player` and on the session's player), so table and online games count as the same person in their stats. If they already have a player for themselves, they can mark it as "me" and keep its name and picture.
+3. **Friends** — not decided. Erik wants to try the online history first. The idea so far:
+   - It would do two things: put table games in each other's history, and show your own nickname for a friend in online games and stats.
+   - Friends are added only in a lobby, both signed in with Google. One request per person per lobby, and it can be repeated in the next one.
+   - A table game shows up for a player only if they are friends with whoever keeps the score. The player's own account decides, so nobody can put a game in a stranger's history. A switch per friend turns it off, and a single game can be hidden.
+
+Names, which must stay separate:
+
+| Name | Set by | Seen by |
+|---|---|---|
+| Lobby name | the player, anew for each game | everyone who can see that game; saved with it for good |
+| Nickname and picture | each user, for their own saved players | only that user; never replaced by, or revealed to, the friend |
+| Display name | the player, once | friends, where they have no nickname for them |
+
+Picking a new silly lobby name every time is part of the fun, so nothing may fill it in from an account or replace it. Table games have no name per game: they use the saved players.
 
 ## Firebase setup
 
@@ -414,3 +453,4 @@ All of these are confirmed by Erik. Do not reopen them without asking.
 6. Sessions have no score target and end manually.
 7. The app is offered in English and Swedish, defaulting to the device language and changeable by the user. This replaces the earlier English-only decision.
 8. Online play (2026-11-23): players without an account sign in anonymously, and all the rules are played. See "Online play". Since 2026-11-30 a Cloud Function deals instead of the host's device.
+9. Online history (2026-12-26): everyone signed in who played has the game in their history. Its rounds cannot be edited, and deleting it deletes it for everyone. See "Accounts and friends" for what comes next.

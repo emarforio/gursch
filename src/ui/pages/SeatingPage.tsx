@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
+import { isEditable } from '../../domain/session'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
@@ -13,11 +14,12 @@ export function SeatingPage() {
   const navigate = useNavigate()
   const players = useStore((s) => s.players)
   const repo = useStore((s) => s.repo)
+  const uid = useStore((s) => s.user?.uid ?? null)
   const session = useStore((s) => s.sessions.find((x) => x.id === id))
   const [seats, setSeats] = useState<string[] | null>(null)
   const t = useT()
 
-  if (!session || session.endedAt) {
+  if (!session || session.endedAt || !isEditable(session, uid)) {
     return (
       <section>
         <h1 className="text-2xl font-bold">{t.seatingPage.notInProgress}</h1>

@@ -200,7 +200,7 @@ export const sv: Dictionary = {
     notNow: 'Inte nu',
     deleteTitle: 'Ta bort kontot',
     deleteNote:
-      'Tar bort ditt konto och allt som är sparat i det, och delningslänkar slutar fungera. Det går inte att ångra. Du får logga in med Google en gång till för att bekräfta.',
+      'Tar bort ditt konto och allt som är sparat i det, och delningslänkar slutar fungera. Onlinespel där du var värd försvinner även för de andra. Det går inte att ångra. Du får logga in med Google en gång till för att bekräfta.',
     keepCopy: 'Behåll en kopia av mina spelare och sessioner på den här enheten',
     delete: 'Ta bort mitt konto',
     deleteConfirm: 'Ja, ta bort mitt konto',
@@ -295,6 +295,11 @@ export const sv: Dictionary = {
     closedNote: 'Värden har avslutat spelet. Det här är slutställningen.',
     remove: (name) => `Ta bort ${name}`,
     yourAvatar: 'Din avatar',
+    settingsNote: 'Ändringarna gäller från nästa runda, och de andra får veta det. Rundan som spelas behåller sina inställningar.',
+    rulesChanged: 'Värden har ändrat inställningarna',
+    fromNextRound: 'Från nästa runda',
+    inUseNow: 'Gäller nu',
+    gotIt: 'Okej',
   },
 
   play: {
@@ -416,6 +421,10 @@ export const sv: Dictionary = {
     inProgress: 'pågår',
     view: 'Visa',
     sessions: 'Sessioner',
+    online: 'online',
+    games: 'Spel',
+    allGames: 'Alla spel',
+    ownGames: 'Mina egna',
   },
 
   newSession: {
@@ -473,6 +482,8 @@ export const sv: Dictionary = {
     end: 'Avsluta sessionen',
     reopen: 'Öppna sessionen igen',
     delete: 'Ta bort sessionen',
+    deleteOnlineNote: 'Då försvinner den ur historiken för alla som var med.',
+    hostedBy: (name) => `Värd: ${name}`,
   },
 
   shared: {

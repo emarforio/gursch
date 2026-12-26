@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
+import { isEditable } from '../../domain/session'
 import type { Round } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Button } from '../components/Button'
@@ -14,12 +15,13 @@ export function RoundEditPage() {
   const navigate = useNavigate()
   const players = useStore((s) => s.players)
   const repo = useStore((s) => s.repo)
+  const uid = useStore((s) => s.user?.uid ?? null)
   const t = useT()
   const session = useStore((s) => s.sessions.find((x) => x.id === id))
   const index = session?.rounds.findIndex((r) => r.id === roundId) ?? -1
   const round = session?.rounds[index]
 
-  if (!session || !round) {
+  if (!session || !round || !isEditable(session, uid)) {
     return (
       <section>
         <h1 className="text-2xl font-bold">{t.roundEdit.notFound}</h1>

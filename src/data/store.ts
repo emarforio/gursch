@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isOwn } from '../domain/session'
 import { DEFAULT_CONFIG } from '../domain/types'
 import { firebaseConfigured } from './config'
 import type { CloudRepository, User } from './firebase'
@@ -123,9 +124,9 @@ export async function deleteAccount(keepCopy: boolean): Promise<{ players: numbe
   let kept = { players: 0, sessions: 0 }
   const local = snapshotOf(localRepo)
   if (keepCopy && local) {
-    // Sharing and ownership belong to the account, so the copies are plain local sessions.
-    const copies = sessions.map(({ ownerUid: _owner, ...s }) => ({ ...s, shared: false }))
-    kept = importLocal({ players, sessions: copies, settings }, local, localRepo)
+    // Games other people hosted are theirs and stay with them.
+    const own = sessions.filter((s) => isOwn(s, user.uid))
+    kept = importLocal({ players, sessions: own, settings }, local, localRepo)
   }
   await fb.deleteAccount(confirmed)
   forgetImport(user.uid)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Action } from '../../domain/game/engine'
 import { EMOJIS, MAX_ONLINE } from '../../domain/game/lobby'
 import type { HandDoc, Lobby, LobbyOp, LobbyProblem } from '../../domain/game/lobby'
@@ -110,18 +110,6 @@ export function useLobby(code: string) {
     if (!online || !uid || !seated) return setHand(null)
     return online.watchHand(code, uid, setHand, () => setFailed('connection'))
   }, [online, code, uid, seated])
-
-  // The host keeps the game in their own history too: the account when signed in, the device otherwise.
-  // It remembers the lobby, so that a game in progress can be opened again from the history.
-  const saved = useRef('')
-  const session = isHost ? lobby?.session : null
-  useEffect(() => {
-    if (!session) return
-    const text = JSON.stringify(session)
-    if (text === saved.current) return
-    saved.current = text
-    useStore.getState().repo.saveSession({ ...session, lobby: code })
-  }, [session, code])
 
   /** Sends an operation. Resolves to true when the server carried it out. */
   async function request(op: LobbyOp): Promise<boolean> {

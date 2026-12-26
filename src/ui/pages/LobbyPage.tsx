@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
+import { sameRules } from '../../domain/game/lobby'
 import type { Lobby, Member } from '../../domain/game/lobby'
 import { useStore } from '../../data/store'
 import { useT } from '../../i18n'
@@ -13,6 +14,7 @@ import { MAX_NAME } from '../components/SeatingEditor'
 import { SettleUp } from '../components/SettleUp'
 import { fmtDate } from '../format'
 import { EmojiPicker } from '../online/EmojiPicker'
+import { RulesSummary } from '../online/Rules'
 import { Table } from '../online/Table'
 import { failureText, MAX_ONLINE, saveEmoji, savedEmoji, saveName, savedName, useLobby } from '../online/useLobby'
 
@@ -82,6 +84,7 @@ function LobbyView({ code }: { code: string }) {
           submit={(a) => void L.submit(a)}
           nextRound={() => void L.request({ op: 'next', round: lobby.round })}
           endGame={() => void L.request({ op: 'end' })}
+          settings={L.isHost && <GameSettings lobby={lobby} L={L} />}
         />
       </>
     )
@@ -163,6 +166,39 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
   )
 }
 
+/**
+ * The host's changes to the deal and money settings. They are sent once typing pauses, so a formula
+ * can be half written without the server refusing it. `unsent` is true until then.
+ */
+function useConfigDraft(lobby: Lobby, L: Lobbied) {
+  const [draft, setDraft] = useState(lobby.config)
+  const same = sameRules(draft, lobby.config) && draft.startCards === lobby.config.startCards
+  const unsent = L.isHost && isConfigValid(draft) && !same
+  const sendQuietly = L.quietly
+  useEffect(() => {
+    if (!unsent) return
+    const timer = setTimeout(() => void sendQuietly({ op: 'config', config: draft }), 600)
+    return () => clearTimeout(timer)
+    // Only a change of the draft restarts the wait; the send function is new on every render.
+  }, [unsent, draft])
+  return { draft, setDraft, unsent }
+}
+
+/** During the game: the host changes the settings for the rounds to come. The others are told by `RulesNotice`. */
+function GameSettings({ lobby, L }: { lobby: Lobby; L: Lobbied }) {
+  const t = useT()
+  const { draft, setDraft } = useConfigDraft(lobby, L)
+  return (
+    <details className="mt-6 rounded-xl bg-surface">
+      <summary className="cursor-pointer px-3 py-3 font-semibold">{t.common.dealAndMoney}</summary>
+      <div className="border-t border-line px-3 py-4">
+        <p className="mb-4 text-sm text-muted">{t.lobby.settingsNote}</p>
+        <ConfigEditor config={draft} onChange={setDraft} playerCount={lobby.seats.length} />
+      </div>
+    </details>
+  )
+}
+
 type WaitingProps = { lobby: Lobby; me: Member; myId: string; L: Lobbied }
 
 /** Before the game: the invite link, who has joined in seating order, and the host's start button. */
@@ -179,17 +215,7 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
     .map(([, m]) => m.emoji)
   const small = 'grid h-9 w-9 place-items-center rounded-lg bg-sunken disabled:opacity-40'
 
-  // The host edits the settings here and they are sent once typing pauses, so a formula can be
-  // half written without the server refusing it.
-  const [draft, setDraft] = useState(lobby.config)
-  const unsent = isHost && isConfigValid(draft) && JSON.stringify(draft) !== JSON.stringify(lobby.config)
-  const sendQuietly = L.quietly
-  useEffect(() => {
-    if (!unsent) return
-    const timer = setTimeout(() => void sendQuietly({ op: 'config', config: draft }), 600)
-    return () => clearTimeout(timer)
-    // Only a change of the draft restarts the wait; the send function is new on every render.
-  }, [unsent, draft])
+  const { draft, setDraft, unsent } = useConfigDraft(lobby, L)
 
   function move(i: number, by: number) {
     const next = [...seats]
@@ -271,9 +297,10 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
           </div>
         </details>
       ) : (
-        <p className="mt-6 text-sm text-muted">
-          {t.config.moneyFormula}: {lobby.config.formula}
-        </p>
+        <div className="mt-6 rounded-xl bg-surface p-3">
+          <h2 className="mb-2 font-semibold">{t.common.dealAndMoney}</h2>
+          <RulesSummary config={lobby.config} players={seats.length} />
+        </div>
       )}
 
       {!isHost && (

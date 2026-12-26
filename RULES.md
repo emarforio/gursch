@@ -142,6 +142,8 @@ where `max_score` is the loser's score and `min_score` is the winner's score. So
 
 The app can deal and run the game when everyone plays on their own device. One player creates a lobby and sends the link; the others open it and join. Creating a lobby needs a Google sign-in, but anyone can join without an account. The cards are dealt by the app's server, so nobody's device, not even the creator's, knows the other hands or the deck. Scores and money are kept automatically.
 
+If you are signed in when you play, the game is in your history afterwards, whoever created the lobby. Only the host can delete it, and then it is gone for everyone. The host can change the deal and money settings during the game, and the changes apply from the next round. Everyone is told what has changed, and the settings in use can be seen with the button at the top of the table.
+
 Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and the app pings whenever it is waiting for you, such as on your turn or when there is a trade to choose (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
 
 The cards everyone plays stay on the table in front of them, lowest first. Tap a player to see everything they have played this round. Each player's balance is shown by their name, and the standings, the money chart and the scores are below the table.

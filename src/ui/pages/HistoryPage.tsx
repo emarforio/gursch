@@ -1,6 +1,6 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
-import { sessionTotals } from '../../domain/session'
+import { isOwn, sessionTotals } from '../../domain/session'
 import type { Player, Session } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Icon } from '../components/Icon'
@@ -28,6 +28,7 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
                 </span>
                 <span className="shrink-0 text-sm text-muted">
                   {t.common.rounds(rounds)}
+                  {s.lobby !== undefined && ` · ${t.history.online}`}
                   {!s.endedAt && (
                     <>
                       {' · '}
@@ -53,14 +54,21 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
 }
 
 type View = 'sessions' | 'stats'
+type Games = 'all' | 'own'
 
 /** Past and current sessions, and the stats across them, as two views of one page. */
 export function HistoryPage() {
-  const sessions = useStore((s) => s.sessions)
+  const all = useStore((s) => s.sessions)
   const players = useStore((s) => s.players)
+  const uid = useStore((s) => s.user?.uid ?? null)
   const t = useT()
   const [params, setParams] = useSearchParams()
   const view: View = params.get('view') === 'stats' ? 'stats' : 'sessions'
+  // The choice is only offered when there are games hosted by someone else.
+  const othersToo = all.some((s) => !isOwn(s, uid))
+  const games: Games = othersToo && params.get('games') === 'own' ? 'own' : 'all'
+  const sessions = games === 'own' ? all.filter((s) => isOwn(s, uid)) : all
+  const show = (v: View, g: Games) => setParams({ ...(v === 'stats' ? { view: v } : {}), ...(g === 'own' ? { games: g } : {}) })
   const sorted = [...sessions].sort((a, b) => b.createdAt - a.createdAt)
   return (
     <section>
@@ -71,15 +79,29 @@ export function HistoryPage() {
           label={t.history.view}
           value={view}
           // Switching views starts the stats over all sessions again.
-          onChange={(v) => setParams(v === 'stats' ? { view: 'stats' } : {})}
+          onChange={(v) => show(v, games)}
           options={[
             { value: 'sessions', label: t.history.sessions, icon: <Icon name="flag" size={18} /> },
             { value: 'stats', label: t.nav.stats, icon: <Icon name="stats" size={18} /> },
           ]}
         />
       </div>
+      {othersToo && (
+        <div className="mt-2">
+          <Segmented<Games>
+            full
+            label={t.history.games}
+            value={games}
+            onChange={(g) => show(view, g)}
+            options={[
+              { value: 'all', label: t.history.allGames },
+              { value: 'own', label: t.history.ownGames },
+            ]}
+          />
+        </div>
+      )}
       {view === 'stats' ? (
-        <StatsView />
+        <StatsView sessions={sessions} />
       ) : sorted.length === 0 ? (
         <p className="mt-4 text-muted">{t.history.none}</p>
       ) : (

@@ -23,12 +23,12 @@ const pct = fmtPercent
 const tone = (n: number) => (n > 0 ? 'text-good' : n < 0 ? 'text-bad' : '')
 
 /**
- * Stats across all sessions, or one. Shown as the second view of the history
+ * Stats across the given sessions, or one of them. Shown as the second view of the history
  * page (`/history?view=stats`, with `&session=` for one session).
  */
-export function StatsView() {
+export function StatsView({ sessions }: { sessions: Session[] }) {
   const players = useStore((s) => s.players)
-  const sessions = useStore((s) => s.sessions)
+  const all = useStore((s) => s.sessions)
   const [params, setParams] = useSearchParams()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const t = useT()
@@ -37,10 +37,14 @@ export function StatsView() {
   const scopeId = params.get('session')
   const scoped = sorted.find((s) => s.id === scopeId)
   const stats = computeStats(scoped ? [scoped] : sessions)
-  const person = personLookup(players, sessions)
+  // A player in online games goes by the name used in the session shown, or by the latest one across sessions.
+  const person = personLookup(players, scoped ? [scoped] : sessions)
 
   // Colour follows the player, not their rank in the current view.
-  const order = [...players].sort((a, b) => a.createdAt - b.createdAt).map((p) => p.id)
+  // Saved players come first, then those only met in online games, in the order they turned up.
+  const played = new Set(all.flatMap((s) => s.players.map((p) => p.id)))
+  const saved = [...players].sort((a, b) => a.createdAt - b.createdAt).map((p) => p.id)
+  const order = [...new Set([...saved.filter((id) => played.has(id)), ...played])]
   const colorOf = (id: string) => seriesColor(order.indexOf(id))
   const selected = stats.players.find((p) => p.id === pickedId) ?? stats.players[0]
 
