@@ -8,12 +8,12 @@ import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
+import { RenameGame } from '../components/GameName'
 import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { SignInButton } from '../components/SignInButton'
 import { SettleUp } from '../components/SettleUp'
-import { fmtDate } from '../format'
 import { EmojiPicker } from '../online/EmojiPicker'
 import { RulesSummary } from '../online/Rules'
 import { Table } from '../online/Table'
@@ -138,7 +138,7 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
 
   return (
     <section className="flex flex-1 flex-col">
-      <h1 className="text-2xl font-bold">{t.lobby.joinTitle}</h1>
+      <h1 className="text-2xl font-bold">{lobby.name || t.lobby.joinTitle}</h1>
       <p className="mt-1 text-muted">{t.lobby.title(code)}</p>
       <label className="mt-6 block font-semibold" htmlFor="join-name">
         {t.online.yourName}
@@ -249,12 +249,18 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
   async function start() {
     if (unsent && !(await L.quietly({ op: 'config', config: draft }))) return
     repo.saveSettings({ ...settings, defaultConfig: draft })
-    await L.request({ op: 'start', sessionName: fmtDate(Date.now()) })
+    await L.request({ op: 'start' })
   }
 
   return (
     <section className="flex flex-1 flex-col">
-      <h1 className="text-2xl font-bold">{t.lobby.title(lobby.id)}</h1>
+      <h1 className="text-2xl font-bold">{lobby.name || t.lobby.title(lobby.id)}</h1>
+      {lobby.name && <p className="mt-1 text-muted">{t.lobby.title(lobby.id)}</p>}
+      {isHost && (
+        <div>
+          <RenameGame name={lobby.name ?? ''} onSave={(name) => void L.request({ op: 'rename', name })} />
+        </div>
+      )}
       <Invite code={lobby.id} />
 
       <h2 className="mt-6 font-semibold">{t.lobby.seated}</h2>

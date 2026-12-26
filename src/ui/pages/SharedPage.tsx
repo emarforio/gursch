@@ -8,7 +8,7 @@ import { LiveTable } from '../components/LiveTable'
 import { MoneyChart, Standings } from '../components/SessionStats'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
-import { fmtMoney, peopleOf } from '../format'
+import { dateBeside, fmtMoney, peopleOf, titleOf } from '../format'
 import { useWakeLock } from '../wakeLock'
 
 type State = { status: 'loading' } | { status: 'missing' } | { status: 'error' } | { status: 'ok'; session: Session }
@@ -106,9 +106,10 @@ function Spectate({ session }: { session: Session }) {
       {/* On a wall screen this part is exactly the height of the window, less the app's header and padding. */}
       <div className="flex flex-col gap-4 wall:h-[calc(100dvh-5.5rem)]">
         <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-2xl font-bold">{session.name}</h1>
+          <h1 className="text-2xl font-bold">{titleOf(session)}</h1>
           <p className="text-muted">
             {!ended && <span aria-hidden className="live-dot mr-2 inline-block h-2.5 w-2.5 rounded-full bg-good" />}
+            {dateBeside(session)}
             {t.shared.played(rounds)} · {ended ? t.common.ended : t.shared.live}
           </p>
         </header>

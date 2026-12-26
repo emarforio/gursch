@@ -7,7 +7,7 @@ import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
 import { RoundEntry } from '../components/RoundEntry'
 import type { RoundResult } from '../components/RoundEntry'
-import { peopleOf } from '../format'
+import { peopleOf, titleOf } from '../format'
 
 /** Correct or delete a round that has already been saved. */
 export function RoundEditPage() {
@@ -48,7 +48,7 @@ export function RoundEditPage() {
     <section>
       <h1 className="text-xl font-bold">{t.roundEdit.title(index + 1)}</h1>
       <p className="mt-1 mb-4 text-sm text-muted">
-        {t.roundEdit.note(session.name, round.cardsDealt)}
+        {t.roundEdit.note(titleOf(session), round.cardsDealt)}
       </p>
       <RoundEntry
         seats={round.seats}

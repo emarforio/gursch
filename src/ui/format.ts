@@ -38,6 +38,17 @@ export function fmtDate(ms: number): string {
   return new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** What a session is called: its name, or the date when it has none. */
+export function titleOf(session: Session): string {
+  return session.name || fmtDate(session.createdAt)
+}
+
+/** The date to show beside the title, followed by a dot, or nothing when the title is the date already. */
+export function dateBeside(session: Session): string {
+  const date = fmtDate(session.createdAt)
+  return titleOf(session) === date ? '' : `${date} · `
+}
+
 /** The sentence for a formula problem reported by the domain layer. */
 export function formulaProblem(t: Dictionary, problem: FormulaProblem): string {
   return 'token' in problem ? t.formula[problem.code](problem.token) : t.formula[problem.code]

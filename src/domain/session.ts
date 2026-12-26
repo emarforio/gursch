@@ -2,6 +2,15 @@ import { firstDeal, maxDeal, nextDeal } from './deal'
 import { balances } from './ledger'
 import type { Player, Session } from './types'
 
+/** Longest name of a game. */
+export const MAX_GAME_NAME = 40
+
+/** Whether every word of the query is somewhere in the texts, whatever the case. An empty query matches everything. */
+export function matchesSearch(query: string, texts: string[]): boolean {
+  const all = texts.join('\n').toLocaleLowerCase()
+  return query.toLocaleLowerCase().split(/\s+/).every((word) => all.includes(word))
+}
+
 /** Number of cards the deal rule suggests for the next round. */
 export function suggestedDeal(session: Session): number {
   const n = session.seats.length

@@ -33,12 +33,14 @@ service cloud.firestore {
                     && !('lobby' in request.resource.data);
 
       // Only the owner can change a session, and who owns it and sees it stays as it is.
-      // In an online game the owner can only turn sharing on and off.
+      // In an online game the owner can only turn sharing on and off and rename it.
       allow update: if isOwner()
                     && request.resource.data.ownerUid == resource.data.ownerUid
                     && request.resource.data.participants == resource.data.participants
                     && ('lobby' in resource.data
-                        ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared'])
+                        ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared', 'name'])
+                          && request.resource.data.name is string
+                          && request.resource.data.name.size() <= 40
                         : !('lobby' in request.resource.data));
 
       // Deleting removes it from everyone's history.

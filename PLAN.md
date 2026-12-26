@@ -144,7 +144,7 @@ lobbies/{code}/secret/game
 Security rules:
 
 - `users/{uid}/**`: read and write only when `request.auth.uid == uid`.
-- `sessions/{id}`: `get` for the accounts in `participants`, or for anyone when `shared == true`. `list` only for sessions the user is a participant of. Devices create table games only, with themselves as the one participant. Only the owner can update or delete, and never change the owner or the participants. An online game (one with `lobby`) is written by the function; its owner can only turn `shared` on and off, or delete it.
+- `sessions/{id}`: `get` for the accounts in `participants`, or for anyone when `shared == true`. `list` only for sessions the user is a participant of. Devices create table games only, with themselves as the one participant. Only the owner can update or delete, and never change the owner or the participants. An online game (one with `lobby`) is written by the function; its owner can only change `name` and `shared`, or delete it.
 
 ### localStorage layout
 
@@ -299,7 +299,7 @@ Changed on 2026-11-30 at Erik's request: so that nobody can, even in theory, see
 
 `functions/src/index.ts` has three callable functions. `claimGuest` is described under "Accounts and friends". `createLobby` makes a lobby with a new code; it refuses an anonymous sign-in, so only Google accounts host. `lobby` takes `{ code, op }` and runs one operation in a Firestore transaction: it reads the lobby and the secret game, applies the operation with `applyOp` from `src/domain/game/lobby.ts`, and writes the lobby, the secret and the hands that changed. It answers `{ ok: true }` or `{ ok: false, problem }`, so a refused move is known at once and there is no acknowledgement round trip. Simultaneous moves (everyone pressing "Ready") are serialised by the transactions.
 
-The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `seats` and `start` (host only, before the game), `config` (host only, also during the game: a round being played keeps its settings and the change applies from the next one), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
+The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `rename`, `seats` and `start` (host only, before the game), `config` (host only, also during the game: a round being played keeps its settings and the change applies from the next one), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
 
 The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, shared by the app and the function). esbuild bundles the domain code into `functions/lib/index.js`; firebase.json runs the build before each deploy. CI does not deploy functions or rules: run `firebase deploy --only functions,firestore:rules` after changing them.
 
@@ -389,6 +389,14 @@ Built on 2026-12-26. An online game is one session document that everyone who wa
 - Changing the seating or overriding the next deal between rounds, and players joining or leaving once the game has started. The host can end the game and start a new lobby.
 - Removing old lobbies. They hold names and scores only.
 
+## Game names
+
+Built on 2026-12-26. A game can have a name, such as "Weekend in Berlin". It is optional: `name` is empty otherwise, and the game goes by its date (`titleOf` in `format.ts`).
+
+- It is entered when starting a table game or creating a lobby. The host can change it in the lobby until the game starts (`rename`).
+- After that the owner can rename the game on its session page at any time, also an online one. For those the rules let the owner change `name` and `shared` and nothing else, and the function leaves both alone.
+- The history has a search over names, players and dates. Every word has to match. It applies to the stats too, so several games can be looked at together. It is kept in the URL as `?q=`.
+
 ## Accounts and friends
 
 Planned with Erik on 2026-12-26. Signing in stays optional: keeping score works without it, and guests can join lobbies. Google is the only way to sign in for now. The database can be wiped, so no migrations are needed.
@@ -401,7 +409,7 @@ Planned with Erik on 2026-12-26. Signing in stays optional: keeping score works 
    - *Display name and picture*, entered in Settings and stored as `displayName` and `avatar` in the user's settings. Both start empty. The display name is never filled in as a lobby name.
    - *Add myself to a table game.* "Add me" in the seating makes a saved player with the display name and picture and links it to the account (`uid` on `Player`). Without a display name it asks for one first. Changing the name or picture in Settings also changes that player, unless it has its own.
    - *One person in stats.* `asSavedPlayers` puts online games under the saved player's id when stats are computed. Nothing stored changes. Stats for one online game still show the lobby names.
-3. **Friends** — not decided. Erik wants to try the online history first. The idea so far:
+3. **Friends** — a possible future improvement, not being worked on (Erik, 2026-12-26). The idea so far:
    - It would do two things: put table games in each other's history, and show your own nickname for a friend in online games and stats.
    - Friends are added only in a lobby, both signed in with Google. One request per person per lobby, and it can be repeated in the next one.
    - A table game shows up for a player only if they are friends with whoever keeps the score. The player's own account decides, so nobody can put a game in a stranger's history. A switch per friend turns it off, and a single game can be hidden.

@@ -81,14 +81,14 @@ describe('a lobby', () => {
     run('bo', { op: 'leave', uid: 'bo' })
     expect(db.lobby.seats).toEqual(['host'])
     expect(Object.keys(db.lobby.members)).toEqual(['host'])
-    expect(problem('host', { op: 'start', sessionName: 'Today' })).toBe('needTwo')
+    expect(problem('host', { op: 'start' })).toBe('needTwo')
   })
 
   it('deals on the server, plays a round through and records it', () => {
     const { db, run, problem } = table()
     run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
-    expect(problem('bo', { op: 'start', sessionName: 'Today' })).toBe('notHost')
-    run('host', { op: 'start', sessionName: 'Today' })
+    expect(problem('bo', { op: 'start' })).toBe('notHost')
+    run('host', { op: 'start' })
 
     expect(db.lobby.status).toBe('playing')
     expect(db.lobby.round).toBe(1)
@@ -141,7 +141,7 @@ describe('a lobby', () => {
     const square = { ...DEFAULT_CONFIG, formula: 'max_score^2' }
     const fixed = { ...square, startCards: 9, dealRule: { mode: 'fixed' as const, fixed: 3, capBelowMax: 1 } }
     run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
-    run('host', { op: 'start', sessionName: 'Today' })
+    run('host', { op: 'start' })
     expect(problem('bo', { op: 'config', config: square })).toBe('notHost')
 
     // Changed while a round is being played: that round is settled with the settings it started with.
@@ -164,12 +164,24 @@ describe('a lobby', () => {
     expect(db.lobby.session!.config.formula).toBe(DEFAULT_CONFIG.formula)
   })
 
+  it('can be named by the host until it starts, and passes the name on', () => {
+    const { db, run, problem } = table()
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    expect(problem('bo', { op: 'rename', name: 'Mine' })).toBe('notHost')
+    run('host', { op: 'rename', name: 'Weekend in Berlin' })
+    run('host', { op: 'start' })
+    expect(db.lobby.session!.name).toBe('Weekend in Berlin')
+    expect(problem('host', { op: 'rename', name: 'Too late' })).toBe('started')
+    // The host may rename it in the history meanwhile, so an update leaves the name alone.
+    expect(historyUpdate(db.lobby.session!)).not.toHaveProperty('name')
+  })
+
   it('keeps the game in the history of everyone who was seated', () => {
     const { db, run } = table()
     run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
     run('cy', { op: 'join', name: 'Cy', emoji: EMOJIS[2] })
     run('cy', { op: 'leave', uid: 'cy' })
-    run('host', { op: 'start', sessionName: 'Today' })
+    run('host', { op: 'start' })
     expect(historyRecord(db.lobby, db.lobby.session!)).toMatchObject({ ownerUid: 'host', participants: ['host', 'bo'], lobby: 'abc', shared: false })
 
     playRound(db, run)
@@ -201,13 +213,16 @@ describe('requests from devices', () => {
     expect(parseOp({ op: 'config', config: { ...DEFAULT_CONFIG, formula: 'max_score +' } })).toBeNull()
     expect(parseOp({ op: 'config', config: DEFAULT_CONFIG })).not.toBeNull()
     expect(parseOp({ op: 'seats', seats: [1] })).toBeNull()
+    expect(parseOp({ op: 'rename', name: ' Berlin ' })).toEqual({ op: 'rename', name: 'Berlin' })
+    expect(parseOp({ op: 'rename', name: '' })).toEqual({ op: 'rename', name: '' })
+    expect(parseOp({ op: 'rename', name: 'x'.repeat(41) })).toBeNull()
     expect(parseOp('end')).toBeNull()
   })
 
   it('never puts the deck or the hands in the lobby', () => {
     const lobby: Lobby = newLobby('abc', 'host', { name: 'H', emoji: EMOJIS[0] }, DEFAULT_CONFIG, 0)
     const withBo = applyOp(lobby, null, { op: 'join', name: 'Bo', emoji: EMOJIS[1] }, { uid: 'bo', now: 0, random: seeded(1), newId: () => 'x' })
-    const started = applyOp(withBo.lobby, null, { op: 'start', sessionName: 'S' }, { uid: 'host', now: 0, random: seeded(1), newId: () => 'y' })
+    const started = applyOp(withBo.lobby, null, { op: 'start' }, { uid: 'host', now: 0, random: seeded(1), newId: () => 'y' })
     const text = JSON.stringify(started.lobby)
     expect(started.hands.bo!.cards).toHaveLength(6)
     expect(started.lobby.game).not.toHaveProperty('hands')

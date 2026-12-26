@@ -235,7 +235,7 @@ export function createFirestoreRepo(uid: string, onError: (message: string) => v
     savePlayer: (p) => write(setDoc(doc(playersCol, p.id), p)),
     deletePlayer: (id) => write(deleteDoc(doc(playersCol, id))),
     saveSession: (s) => write(setDoc(doc(sessionsCol, s.id), { ...s, ownerUid: uid, participants: s.participants ?? [uid] })),
-    setShared: (s, shared) => write(updateDoc(doc(sessionsCol, s.id), { shared })),
+    patchSession: (s, patch) => write(updateDoc(doc(sessionsCol, s.id), patch)),
     deleteSession: (id) => write(deleteDoc(doc(sessionsCol, id))),
     saveSettings: (s) => write(setDoc(userDoc, s)),
     close() {

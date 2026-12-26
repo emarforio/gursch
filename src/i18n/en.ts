@@ -446,6 +446,17 @@ export const en = {
     games: 'Games',
     allGames: 'All games',
     ownGames: 'Hosted by me',
+    search: 'Search names, players and dates',
+    noMatch: 'No games match your search.',
+  },
+
+  gameName: {
+    label: 'Name of the game',
+    optional: '(optional)',
+    example: 'Weekend in Berlin',
+    add: 'Name the game',
+    rename: 'Rename',
+    save: 'Save',
   },
 
   newSession: {
