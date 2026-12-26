@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import { useT } from './i18n'
 import { Layout } from './ui/Layout'
+import { EmotesPage } from './ui/pages/EmotesPage'
 import { HistoryPage, StatsRedirect } from './ui/pages/HistoryPage'
 import { HomePage } from './ui/pages/HomePage'
 import { LobbyPage } from './ui/pages/LobbyPage'
@@ -33,6 +34,7 @@ export function App() {
         <Route path="players" element={<PlayersPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="emotes" element={<EmotesPage />} />
         <Route path="*" element={<Placeholder title={t.nav.notFound} note={t.nav.notFoundNote} />} />
       </Route>
     </Routes>
