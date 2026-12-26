@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG } from '../domain/types'
 import type { Player, Session } from '../domain/types'
-import { importLocal, pendingImport } from './migrate'
+import { importLocal, pendingImport, removePending } from './migrate'
 import type { Data, Repository } from './repository'
 
 const player = (id: string): Player => ({ id, name: id, guest: false, createdAt: 0 })
@@ -46,5 +46,16 @@ describe('importLocal', () => {
     const r = repo()
     importLocal(data([], [session('live')], 'live'), data([], [session('other')], 'other'), r)
     expect(r.saveSettings).not.toHaveBeenCalled()
+  })
+})
+
+describe('removePending', () => {
+  it('deletes only what is not in the account, and forgets a removed game in progress', () => {
+    const local = data([player('a'), player('b')], [session('s1', 5), session('live')], 'live')
+    const r = repo()
+    expect(removePending(local, data([player('a')], [session('s1', 5)]), r)).toEqual({ players: 1, sessions: 1 })
+    expect(r.deletePlayer.mock.calls).toEqual([['b']])
+    expect(r.deleteSession.mock.calls).toEqual([['live']])
+    expect(r.saveSettings).toHaveBeenCalledWith({ defaultConfig: DEFAULT_CONFIG })
   })
 })

@@ -56,3 +56,16 @@ export function importLocal(local: Data, account: Data, repo: Repository): { pla
   }
   return { players: players.length, sessions: sessions.length }
 }
+
+/**
+ * Deletes from this device what copying would have added, for someone who does
+ * not want it. Whatever is in the account too is left in place, as is the account.
+ */
+export function removePending(local: Data, account: Data, device: Repository): { players: number; sessions: number } {
+  const { players, sessions } = pendingImport(local, account)
+  const { currentSessionId, ...rest } = local.settings
+  if (sessions.some((s) => s.id === currentSessionId)) device.saveSettings(rest)
+  sessions.forEach((s) => device.deleteSession(s.id))
+  players.forEach((p) => device.deletePlayer(p.id))
+  return { players: players.length, sessions: sessions.length }
+}
