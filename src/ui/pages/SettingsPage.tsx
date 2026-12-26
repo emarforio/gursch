@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { backupFileName, exportBackup, parseBackup } from '../../data/backup'
 import { firebaseConfigured } from '../../data/config'
 import { importLocal, markImport, pendingImport } from '../../data/migrate'
-import { deleteAccount, localRepo, signIn, signOut, snapshotOf, SYNC_UNREACHABLE, useStore } from '../../data/store'
+import { deleteAccount, localRepo, signOut, snapshotOf, SYNC_UNREACHABLE, useStore } from '../../data/store'
 import { isOwn } from '../../domain/session'
 import { setLanguageChoice, useLanguage, useT } from '../../i18n'
 import type { LanguageChoice } from '../../i18n'
-import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { Segmented } from '../components/Controls'
+import { Profile } from '../components/Profile'
+import { SignInButton } from '../components/SignInButton'
 import { Flag } from '../components/Flag'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
@@ -89,13 +90,7 @@ export function SettingsPage() {
         <p className="mt-2 text-muted">{t.account.notConfigured}</p>
       ) : user ? (
         <>
-          <div className="mt-2 flex items-center gap-3 rounded-xl bg-surface p-3">
-            <Avatar name={user.name || t.account.signedIn} avatar={user.photo} size={44} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">{user.name || t.account.signedIn}</div>
-              <div className="truncate text-sm text-muted">{user.email}</div>
-            </div>
-          </div>
+          <Profile uid={user.uid} />
           <p className="mt-3 text-muted">{t.account.synced}</p>
           {syncMessage && (
             <p className="mt-3 text-bad" role="alert">
@@ -127,10 +122,7 @@ export function SettingsPage() {
       ) : (
         <>
           <p className="mt-2 text-muted">{t.account.noAccountNeeded}</p>
-          <Button variant="primary" className={`mt-3 ${withIcon}`} disabled={busy} onClick={() => run(signIn)}>
-            <Icon name="join" size={18} />
-            {t.account.signInGoogle}
-          </Button>
+          <SignInButton className="mt-3" />
           {syncMessage && (
             <p className="mt-3 text-bad" role="alert">
               {syncMessage}

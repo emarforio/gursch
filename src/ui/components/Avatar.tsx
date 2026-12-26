@@ -1,4 +1,6 @@
-/** `size` is in pixels at the normal text size, and grows with it. */
+import { Icon } from './Icon'
+
+/** Without a picture it shows the first letter, or a figure when there is no name either. `size` is in pixels at the normal text size, and grows with it. */
 type Props = { name: string; avatar?: string; size?: number }
 
 export function Avatar({ name, avatar, size = 40 }: Props) {
@@ -12,7 +14,7 @@ export function Avatar({ name, avatar, size = 40 }: Props) {
       aria-hidden
       className="flex shrink-0 items-center justify-center rounded-full bg-sunken font-semibold text-muted"
     >
-      {name.trim().slice(0, 1).toUpperCase() || '?'}
+      {name.trim() ? name.trim().slice(0, 1).toUpperCase() : <Icon name="signIn" size={Math.round(size * 0.55)} />}
     </span>
   )
 }

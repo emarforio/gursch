@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { newId, useStore } from '../../data/store'
+import { MAX_NAME } from '../../domain/game/lobby'
 import type { SessionPlayer } from '../../domain/types'
 import { useT } from '../../i18n'
+import { newMe } from '../me'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
 
-export const MAX_NAME = 12
+export { MAX_NAME }
 const MAX_PLAYERS = 10
 
 type Props = {
@@ -19,14 +21,22 @@ type Props = {
 export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
   const players = useStore((s) => s.players)
   const repo = useStore((s) => s.repo)
+  const user = useStore((s) => s.user)
+  const settings = useStore((s) => s.settings)
   const [name, setName] = useState('')
+  // The user's own name while it is being asked for, before they have a display name.
+  const [myName, setMyName] = useState<string | null>(null)
   const t = useT()
 
   const known = new Map<string, SessionPlayer & { guest?: boolean }>()
   for (const p of extra) known.set(p.id, p)
   for (const p of players) known.set(p.id, p)
   const extraIds = new Set(extra.map((p) => p.id))
-  const available = [...known.values()].filter((p) => !seats.includes(p.id) && (!p.guest || extraIds.has(p.id)))
+  // The user comes first among those to add, and can add themselves before there is a saved player for them.
+  const me = user && players.find((p) => p.uid === user.uid)
+  const available = [...known.values()]
+    .filter((p) => !seats.includes(p.id) && (!p.guest || extraIds.has(p.id) || p.id === me?.id))
+    .sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id))
   const full = seats.length >= MAX_PLAYERS
   const trimmed = name.trim()
 
@@ -36,6 +46,17 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
     repo.savePlayer({ id, name: trimmed, guest, createdAt: Date.now() })
     onChange([...seats, id])
     setName('')
+  }
+
+  function addMe() {
+    if (!user || full) return
+    const called = settings.displayName ?? myName?.trim()
+    if (!called) return setMyName('')
+    if (!settings.displayName) repo.saveSettings({ ...settings, displayName: called })
+    const player = newMe(user.uid, called, settings)
+    repo.savePlayer(player)
+    setMyName(null)
+    onChange([...seats, player.id])
   }
 
   function move(i: number, by: number) {
@@ -60,6 +81,7 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
                 <Avatar name={p.name} avatar={p.avatar} size={32} />
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {p.name}
+                  {id === me?.id && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
                   {p.guest && <span className="ml-2 text-sm font-normal text-muted">{t.seating.guestTag}</span>}
                 </span>
                 <button className={small} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t.seating.moveUp(p.name)}>
@@ -82,8 +104,48 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
         </ol>
       )}
 
-      {available.length > 0 && (
+      {user && !me && myName !== null && (
+        <form
+          className="mt-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            addMe()
+          }}
+        >
+          <label htmlFor="my-name" className="font-semibold">
+            {t.seating.myName}
+          </label>
+          <div className="mt-2 flex gap-2">
+            <input
+              id="my-name"
+              value={myName}
+              onChange={(e) => setMyName(e.target.value)}
+              maxLength={MAX_NAME}
+              autoFocus
+              autoComplete="off"
+              className="h-11 min-w-0 flex-1 rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent"
+            />
+            <Button type="submit" variant="primary" disabled={!myName.trim() || full}>
+              {t.seating.addMe}
+            </Button>
+          </div>
+          <p className="mt-1 text-sm text-muted">{t.seating.myNameNote}</p>
+        </form>
+      )}
+
+      {(available.length > 0 || (user && !me && myName === null)) && (
         <div className="mt-3 flex flex-wrap gap-2">
+          {user && !me && myName === null && (
+            <button
+              type="button"
+              disabled={full}
+              onClick={addMe}
+              className="flex h-11 items-center gap-2 rounded-full bg-surface pl-1.5 pr-4 font-medium disabled:opacity-40"
+            >
+              <Avatar name={settings.displayName ?? ''} avatar={settings.avatar} size={32} />
+              {t.seating.addMe}
+            </button>
+          )}
           {available.map((p) => (
             <button
               key={p.id}
@@ -94,6 +156,7 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
             >
               <Avatar name={p.name} avatar={p.avatar} size={32} />
               {p.name}
+              {p.id === me?.id && <span className="text-sm font-normal text-muted">{t.lobby.you}</span>}
             </button>
           ))}
         </div>

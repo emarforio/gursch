@@ -2,11 +2,12 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
-import { signIn, useStore } from '../../data/store'
+import { useStore } from '../../data/store'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
+import { SignInButton } from '../components/SignInButton'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { EmojiPicker } from '../online/EmojiPicker'
 import { saveEmoji, savedEmoji, savedGame, saveName, savedName } from '../online/useLobby'
@@ -32,9 +33,8 @@ export function OnlinePage() {
   const loading = useStore((s) => s.loading)
   const guest = !loading && !user
   const settings = useStore((s) => s.settings)
-  // Untouched, the name follows the account, which may only arrive after signing in on this page.
-  const [typed, setName] = useState<string | null>(() => savedName() || null)
-  const name = typed ?? (user?.name.split(' ')[0] ?? '').slice(0, MAX_NAME)
+  // Never filled in from the account: a new name for each game is part of the fun.
+  const [name, setName] = useState(savedName)
   const [emoji, setEmoji] = useState(savedEmoji)
   const [code, setCode] = useState('')
   const [working, setWorking] = useState(false)
@@ -65,16 +65,6 @@ export function OnlinePage() {
       setFailed(true)
       setWorking(false)
     }
-  }
-
-  async function signInToCreate() {
-    setWorking(true)
-    try {
-      await signIn()
-    } catch {
-      // The sign-in popup was closed.
-    }
-    setWorking(false)
   }
 
   function join(e: FormEvent) {
@@ -189,15 +179,7 @@ export function OnlinePage() {
       {guest ? (
         <>
           <p className="mt-4 text-muted">{t.online.signInToCreate}</p>
-          <Button
-            variant="primary"
-            className="mt-4 flex h-13 w-full max-w-xs items-center justify-center gap-2 text-lg"
-            disabled={working}
-            onClick={signInToCreate}
-          >
-            <Icon name="signIn" />
-            {t.account.signInGoogle}
-          </Button>
+          <SignInButton className="mt-4 h-13 w-full max-w-xs justify-center text-lg" />
         </>
       ) : (
         !loading && (

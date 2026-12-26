@@ -8,6 +8,7 @@ import { ImportBanner } from './components/ImportBanner'
 
 export function Layout() {
   const user = useStore((s) => s.user)
+  const settings = useStore((s) => s.settings)
   const loading = useStore((s) => s.loading)
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -23,7 +24,6 @@ export function Layout() {
     { to: '/players', label: t.nav.players },
     { to: '/rules', label: t.nav.rules },
   ]
-  const userName = user && (user.name || t.account.signedIn)
 
   // Close the menu whenever the page changes.
   useEffect(() => setOpen(false), [location])
@@ -77,7 +77,7 @@ export function Layout() {
               aria-label={t.nav.settings}
               className={({ isActive }) => `ml-1 flex items-center px-1 text-sm font-medium ${isActive ? 'text-accent' : 'text-muted'}`}
             >
-              {user ? <Avatar name={userName!} avatar={user.photo} size={30} /> : t.nav.settings}
+              {user ? <Avatar name={settings.displayName ?? ''} avatar={settings.avatar} size={30} /> : t.nav.settings}
             </NavLink>
           </nav>
 

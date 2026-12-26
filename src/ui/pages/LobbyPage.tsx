@@ -11,6 +11,7 @@ import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
 import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { MAX_NAME } from '../components/SeatingEditor'
+import { SignInButton } from '../components/SignInButton'
 import { SettleUp } from '../components/SettleUp'
 import { fmtDate } from '../format'
 import { EmojiPicker } from '../online/EmojiPicker'
@@ -36,6 +37,7 @@ function LobbyView({ code }: { code: string }) {
   const t = useT()
   const L = useLobby(code)
   const { lobby, uid } = L
+  const user = useStore((s) => s.user)
 
   if (L.load.status === 'loading') {
     return (
@@ -95,6 +97,12 @@ function LobbyView({ code }: { code: string }) {
     <section>
       <h1 className="text-2xl font-bold">{t.lobby.closedTitle}</h1>
       <p className="mt-2 text-muted">{t.lobby.closedNote}</p>
+      {me && !user && (
+        <div className="mt-4 rounded-xl bg-surface p-3">
+          <p className="mb-3">{t.lobby.signInToKeep}</p>
+          <SignInButton />
+        </div>
+      )}
       {session && session.rounds.length > 0 && (
         <>
           <h2 className="mt-6 mb-2 font-semibold">{t.common.scores}</h2>
@@ -115,7 +123,7 @@ type Lobbied = ReturnType<typeof useLobby>
 function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }) {
   const t = useT()
   const user = useStore((s) => s.user)
-  const [name, setName] = useState(() => savedName() || (user?.name.split(' ')[0] ?? '').slice(0, MAX_NAME))
+  const [name, setName] = useState(savedName)
   const [emoji, setEmoji] = useState(savedEmoji)
   const trimmed = name.trim()
   const full = lobby.seats.length >= MAX_ONLINE
@@ -145,6 +153,12 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
       />
       <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
       <EmojiPicker value={emoji} onChange={setEmoji} taken={taken} />
+      {!user && (
+        <div className="mt-6">
+          <p className="mb-2 text-sm text-muted">{t.lobby.signInFirst}</p>
+          <SignInButton primary={false} />
+        </div>
+      )}
       {full && <p className="mt-4 text-muted">{t.lobby.full(MAX_ONLINE)}</p>}
       {(L.failed || L.problem) && (
         <p className="mt-4 text-bad" role="alert">

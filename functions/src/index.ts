@@ -6,13 +6,16 @@
  */
 import { randomInt, randomUUID } from 'node:crypto'
 import { initializeApp } from 'firebase-admin/app'
-import { getFirestore } from 'firebase-admin/firestore'
+import { getAuth } from 'firebase-admin/auth'
+import { FieldPath, getFirestore } from 'firebase-admin/firestore'
 import { setGlobalOptions } from 'firebase-functions/options'
 import { HttpsError, onCall } from 'firebase-functions/https'
+import { renamed } from '../../src/domain/game/claim'
 import { applyOp, cleanName, historyRecord, historyUpdate, isConfig, isEmoji, LobbyError, newLobby, parseOp } from '../../src/domain/game/lobby'
 import type { HandDoc, Lobby, LobbyProblem, Secret } from '../../src/domain/game/lobby'
 import { CODE_CHARS, CODE_LENGTH, REGION } from '../../src/domain/game/online'
 import type { LobbyResult } from '../../src/domain/game/online'
+import type { Session } from '../../src/domain/types'
 
 setGlobalOptions({ region: REGION, maxInstances: 10 })
 initializeApp()
@@ -101,4 +104,55 @@ export const lobby = onCall(async (request): Promise<LobbyResult> => {
     if (e instanceof LobbyError) return refuse(e.problem)
     throw e
   }
+})
+
+/**
+ * Moves a guest's games to an account that already exists: their history, and
+ * their place in every lobby, also in the middle of a game. The guest makes the
+ * request and sends a token of the account, so whoever asks holds both. A table
+ * where the account sits too is left alone, as one player cannot have two seats.
+ */
+export const claimGuest = onCall(async (request): Promise<{ moved: number }> => {
+  const auth = request.auth
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in first')
+  if (auth.token.firebase.sign_in_provider !== 'anonymous') throw new HttpsError('failed-precondition', 'Not a guest')
+  const token = (request.data as Record<string, unknown> | null)?.accountToken
+  if (typeof token !== 'string') throw new HttpsError('invalid-argument', 'No account')
+  const account = await getAuth()
+    .verifyIdToken(token)
+    .catch(() => {
+      throw new HttpsError('permission-denied', 'Not a valid account')
+    })
+  if (account.firebase.sign_in_provider === 'anonymous') throw new HttpsError('permission-denied', 'Not an account')
+  const from = auth.uid
+  const to = account.uid
+  let moved = 0
+
+  // A lobby and its cards change together, as moves may be made at the same time. The history
+  // comes last, so that asking again finishes the job if this is cut short.
+  const lobbies = await db.collection('lobbies').where(new FieldPath('members', from, 'joinedAt'), '>', 0).get()
+  for (const { id: code } of lobbies.docs) {
+    await db.runTransaction(async (tx) => {
+      const [lobbySnap, secretSnap, handSnap] = await Promise.all([tx.get(lobbyRef(code)), tx.get(secretRef(code)), tx.get(handRef(code, from))])
+      const current = lobbySnap.data() as Lobby | undefined
+      if (!current?.members[from] || current.members[to]) return
+      tx.set(lobbyRef(code), renamed(current, from, to))
+      if (secretSnap.exists) tx.set(secretRef(code), renamed(secretSnap.data() as Secret, from, to))
+      if (handSnap.exists) {
+        tx.set(handRef(code, to), handSnap.data() as HandDoc)
+        tx.delete(handRef(code, from))
+      }
+    })
+  }
+
+  const sessions = await db.collection('sessions').where('participants', 'array-contains', from).get()
+  for (const { ref } of sessions.docs) {
+    await db.runTransaction(async (tx) => {
+      const session = (await tx.get(ref)).data() as Session | undefined
+      if (!session?.participants?.includes(from) || session.participants.includes(to)) return
+      tx.set(ref, renamed(session, from, to))
+      moved++
+    })
+  }
+  return { moved }
 })

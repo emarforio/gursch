@@ -80,6 +80,7 @@ type Player = {
   avatar?: string         // data URL
   guest: boolean          // temporary player: kept for history and stats, hidden from the regular list
   createdAt: number
+  uid?: string            // the account this player is, set on the user's own player
 }
 
 type DealRule = {
@@ -132,7 +133,7 @@ Rounds are embedded in the session document. A round is a few hundred bytes, so 
 ### Firestore layout
 
 ```
-users/{uid}                    settings: default SessionConfig
+users/{uid}                    settings: default SessionConfig, display name, picture
 users/{uid}/players/{playerId}
 sessions/{sessionId}
 lobbies/{code}                 online game: public table and members, see "Online play"
@@ -194,7 +195,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 7. **Players** — add, rename, set picture. Removing a player who has played turns them into a guest; one who never played is deleted. Guests can be added on the fly when starting a session and promoted to regular players later.
 8. **Rules** — renders `RULES.md`.
 9. **Shared view** — `/s/{sessionId}`, read-only live view, no login needed. Since 2026-11-30 (Erik) it is also meant for a TV or a screen on the wall that nobody touches, so it looks like the online table: the players round the felt in seating order with their balance, the cards they finished the last round on in front of them, a crown and a sad face for its winner and loser, and the next deal in the middle (`LiveTable`). Beside it are the standings (place, wins, losses, win rate, balance) and the money chart. On a landscape screen at least 64rem wide (the `wall` variant in `index.css`) the page uses the whole width, the table, standings and chart fill the window without scrolling, and the text grows with the width (`html.spectate`). The chart is left out when the standings leave too little room for it. The round-by-round scores and settle-up are below, reached by scrolling. The screen is kept on. On a phone the same parts stack.
-11. **Online** (`/online`) — first a choice: host a game or join one, kept in the URL as `?as=host` or `?as=join` so that the back button returns to the choice. Hosting needs a Google sign-in, so a signed-out player is offered that straight away; signed in, they enter a name, pick an emoji avatar and create the lobby. Joining only asks for the code, as the lobby page asks for the name and avatar. While this device is in a lobby, the choice is topped by "Return to your game", so a player who closed the game can get back to it. The lobby is saved per device under `gursch.v1.onlineGame` and forgotten once the game ends, the lobby is gone, or the player is no longer in it.
+11. **Online** (`/online`) — first a choice: host a game or join one, kept in the URL as `?as=host` or `?as=join` so that the back button returns to the choice. Hosting needs a Google sign-in, so a signed-out player is offered that straight away; signed in, they enter a name (never filled in from the account), pick an emoji avatar and create the lobby. Joining only asks for the code, as the lobby page asks for the name and avatar. While this device is in a lobby, the choice is topped by "Return to your game", so a player who closed the game can get back to it. The lobby is saved per device under `gursch.v1.onlineGame` and forgotten once the game ends, the lobby is gone, or the player is no longer in it.
 12. **Lobby** (`/lobby/{code}`) — joining: name and avatar. Before the game: invite link, seating that the host can reorder, changing your avatar, the host's deal and money settings, start. During the game: the table (see "The table" under "Online play"). Afterwards: final scores.
 10. **Settings** (`/settings`) — sign in or out, language, light or dark appearance, keep the screen on, export and import data as JSON, delete the account or the data on the device. Called Settings rather than Account because most of it applies without an account. The default config is not edited here: a new session starts from the settings of the last one. Each section heading has an icon so the page can be skimmed, and the language choices show the British and Swedish flags, drawn as SVG in `Flag.tsx` because some systems show flag emoji as letters.
 
@@ -296,7 +297,7 @@ Requested on 2026-11-23: play the game itself together, each on their own phone,
 
 Changed on 2026-11-30 at Erik's request: so that nobody can, even in theory, see other players' cards, **a Cloud Function deals**. Before that the host's device dealt and could have read every hand.
 
-`functions/src/index.ts` has two callable functions. `createLobby` makes a lobby with a new code; it refuses an anonymous sign-in, so only Google accounts host. `lobby` takes `{ code, op }` and runs one operation in a Firestore transaction: it reads the lobby and the secret game, applies the operation with `applyOp` from `src/domain/game/lobby.ts`, and writes the lobby, the secret and the hands that changed. It answers `{ ok: true }` or `{ ok: false, problem }`, so a refused move is known at once and there is no acknowledgement round trip. Simultaneous moves (everyone pressing "Ready") are serialised by the transactions.
+`functions/src/index.ts` has three callable functions. `claimGuest` is described under "Accounts and friends". `createLobby` makes a lobby with a new code; it refuses an anonymous sign-in, so only Google accounts host. `lobby` takes `{ code, op }` and runs one operation in a Firestore transaction: it reads the lobby and the secret game, applies the operation with `applyOp` from `src/domain/game/lobby.ts`, and writes the lobby, the secret and the hands that changed. It answers `{ ok: true }` or `{ ok: false, problem }`, so a refused move is known at once and there is no acknowledgement round trip. Simultaneous moves (everyone pressing "Ready") are serialised by the transactions.
 
 The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `seats` and `start` (host only, before the game), `config` (host only, also during the game: a round being played keeps its settings and the change applies from the next one), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
 
@@ -393,10 +394,13 @@ Built on 2026-12-26. An online game is one session document that everyone who wa
 Planned with Erik on 2026-12-26. Signing in stays optional: keeping score works without it, and guests can join lobbies. Google is the only way to sign in for now. The database can be wiped, so no migrations are needed.
 
 1. **Shared online history** — built, see "Shared online history" above.
-2. **Accounts** — next:
-   - *Guest upgrade.* Signing in on a device where the user has played as a guest links the anonymous account to Google and keeps its uid, so past online games follow. It cannot work when that Google account has been used in the app before; then it is a plain sign-in. Today signing in replaces the anonymous user, which also loses a seat in a running game.
-   - *Display name*, set in Settings. It is never filled in as a lobby name.
-   - *Add myself to a table game.* A signed-in user can add themselves to the seating with one tap, instead of making a custom player or guest. The player is linked to their account (`uid` on `Player` and on the session's player), so table and online games count as the same person in their stats. If they already have a player for themselves, they can mark it as "me" and keep its name and picture.
+2. **Accounts** — built on 2026-12-26:
+   - *Guest upgrade.* Signing in on a device where the user has played as a guest links the anonymous user to Google (`signIn` in `firebase.ts`). The uid stays the same, so past online games and a seat in a running game follow. When that Google account has been used in the app before, the function `claimGuest` moves the guest's games to it instead: it replaces the guest's uid in every lobby, hand and session (`claim.ts`), also in the middle of a game. The guest makes the request with a token of the account, so whoever asks holds both sign-ins, and the app switches account only once the move is done. A table where the account already has a seat is left alone.
+   - The lobby suggests signing in before joining, and again when the game is over.
+   - *Google is only for signing in.* The app never reads the name, email or picture of the Google account: `User` in `firebase.ts` is a uid and whether it is a guest, nothing more. So nothing can leak, and another way of signing in can be added without touching the rest.
+   - *Display name and picture*, entered in Settings and stored as `displayName` and `avatar` in the user's settings. Both start empty. The display name is never filled in as a lobby name.
+   - *Add myself to a table game.* "Add me" in the seating makes a saved player with the display name and picture and links it to the account (`uid` on `Player`). Without a display name it asks for one first. Changing the name or picture in Settings also changes that player, unless it has its own.
+   - *One person in stats.* `asSavedPlayers` puts online games under the saved player's id when stats are computed. Nothing stored changes. Stats for one online game still show the lobby names.
 3. **Friends** — not decided. Erik wants to try the online history first. The idea so far:
    - It would do two things: put table games in each other's history, and show your own nickname for a friend in online games and stats.
    - Friends are added only in a lobby, both signed in with Google. One request per person per lobby, and it can be repeated in the next one.

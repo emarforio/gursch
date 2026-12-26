@@ -1,6 +1,6 @@
 import { firstDeal, maxDeal, nextDeal } from './deal'
 import { balances } from './ledger'
-import type { Session } from './types'
+import type { Player, Session } from './types'
 
 /** Number of cards the deal rule suggests for the next round. */
 export function suggestedDeal(session: Session): number {
@@ -30,6 +30,42 @@ export function isEditable(session: Session, uid: string | null): boolean {
 export function detached(session: Session): Session {
   const { ownerUid: _owner, participants: _participants, lobby: _lobby, ...rest } = session
   return { ...rest, shared: false }
+}
+
+/**
+ * The sessions with everyone who is a saved player under that player's id. In
+ * online games players go by their account, so a saved player linked to an
+ * account would otherwise count as two people in stats across sessions.
+ */
+export function asSavedPlayers(sessions: Session[], players: Player[]): Session[] {
+  const byAccount = new Map<string, string>()
+  const ids = new Map<string, string>()
+  for (const p of players) {
+    if (p.uid === undefined) continue
+    // Should two saved players be the same account, the first one stands for both.
+    if (!byAccount.has(p.uid)) byAccount.set(p.uid, p.id)
+    ids.set(p.uid, byAccount.get(p.uid)!)
+    ids.set(p.id, byAccount.get(p.uid)!)
+  }
+  const to = (id: string) => ids.get(id) ?? id
+  return sessions.map((s) => {
+    // Never merge two people who sat at the same table.
+    const present = new Set([...s.seats, ...s.players.map((p) => p.id)])
+    if (![...present].some((id) => to(id) !== id) || new Set([...present].map(to)).size < present.size) return s
+    return {
+      ...s,
+      seats: s.seats.map(to),
+      players: s.players.map((p) => ({ ...p, id: to(p.id) })),
+      rounds: s.rounds.map((r) => ({
+        ...r,
+        seats: r.seats.map(to),
+        scores: Object.fromEntries(Object.entries(r.scores).map(([id, score]) => [to(id), score])),
+        winnerId: to(r.winnerId),
+        loserId: to(r.loserId),
+        ...(r.lastTrickLeaderId === undefined ? {} : { lastTrickLeaderId: to(r.lastTrickLeaderId) }),
+      })),
+    }
+  })
 }
 
 export type PlayerTotals = {
