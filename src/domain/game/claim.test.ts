@@ -26,7 +26,7 @@ describe('renamed', () => {
       state = change.state
     }
     run('guest', { op: 'join', name: 'Tax Fraud', emoji: EMOJIS[1] })
-    run('host', { op: 'start', sessionName: 'Today' })
+    run('host', { op: 'start' })
     run('guest', { op: 'act', action: { type: 'ready' } })
 
     lobby = renamed(lobby, 'guest', 'account')

@@ -4,6 +4,7 @@ import { firebaseConfigured } from '../../data/config'
 import { useStore } from '../../data/store'
 import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
+import { titleOf } from '../format'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -32,7 +33,7 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
 
   async function send() {
     try {
-      await navigator.share({ title: `Gursch: ${session.name}`, url })
+      await navigator.share({ title: `Gursch: ${titleOf(session)}`, url })
     } catch {
       // The share sheet was dismissed.
     }
@@ -53,7 +54,7 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
       ) : !session.shared ? (
         <>
           <p className="mt-1 text-muted">{t.share.anyoneCan}</p>
-          <Button className="mt-3 flex items-center gap-2" onClick={() => repo.setShared(session, true)}>
+          <Button className="mt-3 flex items-center gap-2" onClick={() => repo.patchSession(session, { shared: true })}>
             <Icon name="share" size={18} />
             {t.share.create}
           </Button>
@@ -83,7 +84,7 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
               <Icon name="watch" size={16} />
               {t.share.open}
             </a>
-            <Button size="sm" className="flex items-center gap-1.5" onClick={() => repo.setShared(session, false)}>
+            <Button size="sm" className="flex items-center gap-1.5" onClick={() => repo.patchSession(session, { shared: false })}>
               <Icon name="close" size={16} />
               {t.share.stop}
             </Button>

@@ -2,7 +2,7 @@ import { maxDeal } from '../deal'
 import { validateFormula } from '../formula'
 import { roundAmount } from '../ledger'
 import { needsLastTrickLeader, resolveRound } from '../scoring'
-import { currentDeal } from '../session'
+import { currentDeal, MAX_GAME_NAME } from '../session'
 import type { Round, Session, SessionConfig } from '../types'
 import type { Card } from './cards'
 import { apply, GameError, newRound, publicView } from './engine'
@@ -30,6 +30,8 @@ export type Member = {
 
 export type Lobby = {
   id: string
+  /** What the host calls the game, or empty. The session gets it when the game starts. */
+  name: string
   hostUid: string
   status: LobbyStatus
   createdAt: number
@@ -57,7 +59,6 @@ export type Secret = { state: GameState | null }
 /** Most players at one table. Ten players still get five cards each. */
 export const MAX_ONLINE = 10
 export const MAX_NAME = 12
-const MAX_SESSION_NAME = 60
 const MAX_FORMULA = 200
 
 /** The avatars to choose from. A fixed list, so the server can check what it is sent. */
@@ -73,7 +74,8 @@ export type LobbyOp =
   | { op: 'leave'; uid: string }
   | { op: 'seats'; seats: string[] }
   | { op: 'config'; config: SessionConfig }
-  | { op: 'start'; sessionName: string }
+  | { op: 'rename'; name: string }
+  | { op: 'start' }
   | { op: 'act'; action: Action }
   | { op: 'next'; round: number }
   | { op: 'end' }
@@ -105,6 +107,13 @@ export function cleanName(v: unknown): string | null {
   if (typeof v !== 'string') return null
   const name = v.trim()
   return name.length > 0 && [...name].length <= MAX_NAME ? name : null
+}
+
+/** The optional name of a game: trimmed text, possibly empty, or null when it cannot be used. */
+export function cleanGameName(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  const name = v.trim()
+  return name.length <= MAX_GAME_NAME ? name : null
 }
 
 export const isEmoji = (v: unknown): v is string => (EMOJIS as readonly unknown[]).includes(v)
@@ -158,7 +167,11 @@ export function parseOp(v: unknown): LobbyOp | null {
     case 'config':
       return isConfig(v.config) ? { op: 'config', config: v.config } : null
     case 'start':
-      return typeof v.sessionName === 'string' && v.sessionName.length <= MAX_SESSION_NAME ? { op: 'start', sessionName: v.sessionName } : null
+      return { op: 'start' }
+    case 'rename': {
+      const name = cleanGameName(v.name)
+      return name === null ? null : { op: 'rename', name }
+    }
     case 'act':
       return isAction(v.action) ? { op: 'act', action: v.action } : null
     case 'next':
@@ -170,9 +183,10 @@ export function parseOp(v: unknown): LobbyOp | null {
   }
 }
 
-export function newLobby(id: string, hostUid: string, host: Pick<Member, 'name' | 'emoji'>, config: SessionConfig, now: number): Lobby {
+export function newLobby(id: string, hostUid: string, host: Pick<Member, 'name' | 'emoji'>, config: SessionConfig, now: number, name = ''): Lobby {
   return {
     id,
+    name,
     hostUid,
     status: 'open',
     createdAt: now,
@@ -205,7 +219,7 @@ export function historyRecord(lobby: Lobby, session: Session): Session {
   return { ...session, ownerUid: lobby.hostUid, participants: [...session.seats], lobby: lobby.id }
 }
 
-/** What changes in the history during the game. The rest, such as whether it is shared, belongs to the host. */
+/** What changes in the history during the game. The rest, such as its name and whether it is shared, belongs to the host. */
 export function historyUpdate(session: Session): Partial<Session> {
   return { rounds: session.rounds, config: session.config, ...(session.endedAt === undefined ? {} : { endedAt: session.endedAt }) }
 }
@@ -306,6 +320,13 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
       return done({ ...lobby, config: op.config, session })
     }
 
+    case 'rename': {
+      // Once the game has started its name is that of the session, which the host changes in the history.
+      needHost()
+      needOpen()
+      return done({ ...lobby, name: op.name })
+    }
+
     case 'start': {
       needHost()
       needOpen()
@@ -313,7 +334,7 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
       if (seats.length < 2) fail('needTwo')
       const session: Session = {
         id: ctx.newId(),
-        name: op.sessionName,
+        name: lobby.name ?? '',
         createdAt: ctx.now,
         shared: false,
         config: { ...lobby.config, startCards: Math.min(lobby.config.startCards, maxDeal(seats.length)) },

@@ -6,11 +6,12 @@ import { useT } from '../../i18n'
 import { Button } from '../components/Button'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
 import { ConfirmButton } from '../components/Controls'
+import { RenameGame } from '../components/GameName'
 import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { SharePanel } from '../components/SharePanel'
-import { fmtDate, peopleOf } from '../format'
+import { dateBeside, peopleOf, titleOf } from '../format'
 
 export function SessionPage() {
   const { id } = useParams()
@@ -73,12 +74,15 @@ export function SessionPage() {
 
   return (
     <section>
-      <h1 className="text-2xl font-bold">{session.name}</h1>
+      <h1 className="text-2xl font-bold">{titleOf(session)}</h1>
       <p className="mt-1 text-muted">
-        {fmtDate(session.createdAt)} · {t.common.rounds(rounds)} · {ended ? t.common.ended : t.common.inProgress}
+        {dateBeside(session)}
+        {t.common.rounds(rounds)} · {ended ? t.common.ended : t.common.inProgress}
         {online && ` · ${t.history.online}`}
       </p>
       {!own && <p className="mt-1 text-sm text-muted">{t.session.hostedBy(person(session.ownerUid!).name)}</p>}
+
+      {own && <RenameGame name={session.name} onSave={(name) => repo.patchSession(session, { name })} />}
 
       {online && !ended && (
         <Link

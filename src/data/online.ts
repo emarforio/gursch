@@ -18,7 +18,7 @@ import { app, db, playerUid } from './firebase'
 const functions = getFunctions(app, REGION)
 if (import.meta.env.VITE_USE_EMULATORS === 'true') connectFunctionsEmulator(functions, '127.0.0.1', 5001)
 
-const createCall = httpsCallable<{ name: string; emoji: string; config: SessionConfig }, LobbyResult>(functions, 'createLobby')
+const createCall = httpsCallable<{ name: string; emoji: string; config: SessionConfig; gameName: string }, LobbyResult>(functions, 'createLobby')
 const lobbyCall = httpsCallable<{ code: string; op: LobbyOp }, LobbyResult>(functions, 'lobby')
 
 const claimCall = httpsCallable<{ accountToken: string }, { moved: number }>(functions, 'claimGuest')
@@ -31,9 +31,9 @@ export async function claimGuest(accountToken: string): Promise<void> {
 }
 
 /** Creates a lobby with this player as host. Resolves to the result, which carries the code. */
-export async function createLobby(name: string, emoji: string, config: SessionConfig): Promise<LobbyResult> {
+export async function createLobby(name: string, emoji: string, config: SessionConfig, gameName: string): Promise<LobbyResult> {
   await playerUid()
-  return (await createCall({ name, emoji, config })).data
+  return (await createCall({ name, emoji, config, gameName })).data
 }
 
 /** Sends one operation to the server. Signs in anonymously first when nobody is signed in. */

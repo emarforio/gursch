@@ -11,7 +11,7 @@ import { FieldPath, getFirestore } from 'firebase-admin/firestore'
 import { setGlobalOptions } from 'firebase-functions/options'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { renamed } from '../../src/domain/game/claim'
-import { applyOp, cleanName, historyRecord, historyUpdate, isConfig, isEmoji, LobbyError, newLobby, parseOp } from '../../src/domain/game/lobby'
+import { applyOp, cleanGameName, cleanName, historyRecord, historyUpdate, isConfig, isEmoji, LobbyError, newLobby, parseOp } from '../../src/domain/game/lobby'
 import type { HandDoc, Lobby, LobbyProblem, Secret } from '../../src/domain/game/lobby'
 import { CODE_CHARS, CODE_LENGTH, REGION } from '../../src/domain/game/online'
 import type { LobbyResult } from '../../src/domain/game/online'
@@ -55,12 +55,15 @@ export const createLobby = onCall(async (request): Promise<LobbyResult> => {
   if (!name || !isEmoji(data?.emoji) || !isConfig(data?.config)) return refuse('badRequest')
   const emoji = data.emoji
   const config = data.config
+  // Left out by an app from before games had names.
+  const gameName = cleanGameName(data.gameName ?? '')
+  if (gameName === null) return refuse('badRequest')
 
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newCode()
     const created = await db.runTransaction(async (tx) => {
       if ((await tx.get(lobbyRef(code))).exists) return false
-      tx.set(lobbyRef(code), newLobby(code, auth.uid, { name, emoji }, config, Date.now()))
+      tx.set(lobbyRef(code), newLobby(code, auth.uid, { name, emoji }, config, Date.now(), gameName))
       tx.set(secretRef(code), { state: null } satisfies Secret)
       return true
     })

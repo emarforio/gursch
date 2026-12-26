@@ -6,6 +6,7 @@ import { useStore } from '../../data/store'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
+import { GameNameField } from '../components/GameName'
 import { Icon } from '../components/Icon'
 import { SignInButton } from '../components/SignInButton'
 import { MAX_NAME } from '../components/SeatingEditor'
@@ -36,6 +37,7 @@ export function OnlinePage() {
   // Never filled in from the account: a new name for each game is part of the fun.
   const [name, setName] = useState(savedName)
   const [emoji, setEmoji] = useState(savedEmoji)
+  const [gameName, setGameName] = useState('')
   const [code, setCode] = useState('')
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -58,7 +60,7 @@ export function OnlinePage() {
     saveEmoji(emoji)
     try {
       const online = await import('../../data/online')
-      const result = await online.createLobby(trimmed, emoji, settings.defaultConfig)
+      const result = await online.createLobby(trimmed, emoji, settings.defaultConfig, gameName.trim())
       if (!result.ok || !result.code) throw new Error(result.ok ? 'No code' : result.problem)
       navigate(`/lobby/${result.code}`)
     } catch {
@@ -198,6 +200,8 @@ export function OnlinePage() {
 
             <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
             <EmojiPicker value={emoji} onChange={setEmoji} />
+
+            <GameNameField id="game-name" value={gameName} onChange={setGameName} className="mt-6" />
 
             {failed && (
               <p className="mt-4 text-bad" role="alert">

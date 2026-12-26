@@ -52,6 +52,7 @@ export type Session = {
   ownerUid?: string
   /** The accounts that have this session in their history, always including the owner. Only set in the cloud. */
   participants?: string[]
+  /** What the game is called, or empty when it goes by its date. */
   name: string
   createdAt: number
   endedAt?: number

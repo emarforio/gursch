@@ -70,7 +70,7 @@ export function createLocalRepo(): LocalRepository {
     savePlayer: (p) => set('players', upsert(data.players, p)),
     deletePlayer: (id) => set('players', data.players.filter((p) => p.id !== id)),
     saveSession: (s) => set('sessions', upsert(data.sessions, s)),
-    setShared: (s, shared) => set('sessions', upsert(data.sessions, { ...s, shared })),
+    patchSession: (s, patch) => set('sessions', upsert(data.sessions, { ...s, ...patch })),
     deleteSession: (id) => set('sessions', data.sessions.filter((s) => s.id !== id)),
     saveSettings: (s) => set('settings', s),
     clear() {

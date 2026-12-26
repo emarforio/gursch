@@ -433,6 +433,17 @@ export const sv: Dictionary = {
     games: 'Spel',
     allGames: 'Alla spel',
     ownGames: 'Mina egna',
+    search: 'Sök på namn, spelare och datum',
+    noMatch: 'Inga spel matchar sökningen.',
+  },
+
+  gameName: {
+    label: 'Spelets namn',
+    optional: '(valfritt)',
+    example: 'Helg i Berlin',
+    add: 'Ge spelet ett namn',
+    rename: 'Byt namn',
+    save: 'Spara',
   },
 
   newSession: {

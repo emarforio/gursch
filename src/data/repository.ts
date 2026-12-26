@@ -9,6 +9,9 @@ export type Settings = {
   avatar?: string
 }
 
+/** What the owner can change in any session, also one the server keeps the score of. */
+export type SessionPatch = Partial<Pick<Session, 'name' | 'shared'>>
+
 export type Data = {
   players: Player[]
   sessions: Session[]
@@ -22,8 +25,8 @@ export interface Repository {
   savePlayer(player: Player): void
   deletePlayer(id: string): void
   saveSession(session: Session): void
-  /** Turns the live link on or off. Separate from saveSession, as the server may be adding rounds at the same time. */
-  setShared(session: Session, shared: boolean): void
+  /** Changes the name or the live link. Separate from saveSession, as the server may be adding rounds at the same time. */
+  patchSession(session: Session, patch: SessionPatch): void
   deleteSession(id: string): void
   saveSettings(settings: Settings): void
 }

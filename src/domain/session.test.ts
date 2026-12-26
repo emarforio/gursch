@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asSavedPlayers } from './session'
+import { asSavedPlayers, matchesSearch } from './session'
 import { computeStats } from './stats'
 import { DEFAULT_CONFIG } from './types'
 import type { Player, Round, Session } from './types'
@@ -41,5 +41,16 @@ describe('asSavedPlayers', () => {
   it('never merges two people at the same table', () => {
     const both = session('odd', 'marf', 'account')
     expect(asSavedPlayers([both], [player('marf', 'account')])[0]).toBe(both)
+  })
+})
+
+describe('matchesSearch', () => {
+  const texts = ['Weekend in Berlin', 'Åsa', 'Bo', '26 Dec 2026']
+  it('finds every word in any of the texts, whatever the case', () => {
+    expect(matchesSearch('berlin', texts)).toBe(true)
+    expect(matchesSearch(' BO  weekend ', texts)).toBe(true)
+    expect(matchesSearch('åsa dec', texts)).toBe(true)
+    expect(matchesSearch('berlin anna', texts)).toBe(false)
+    expect(matchesSearch('', texts)).toBe(true)
   })
 })

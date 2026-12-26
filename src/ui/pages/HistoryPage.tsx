@@ -1,11 +1,11 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
-import { isOwn, sessionTotals } from '../../domain/session'
+import { isOwn, matchesSearch, sessionTotals } from '../../domain/session'
 import type { Player, Session } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Icon } from '../components/Icon'
 import { Segmented } from '../components/Controls'
-import { fmtSigned, peopleOf } from '../format'
+import { dateBeside, fmtDate, fmtSigned, peopleOf, titleOf } from '../format'
 import { StatsView } from './StatsPage'
 
 export function SessionList({ sessions, players }: { sessions: Session[]; players: Player[] }) {
@@ -24,7 +24,7 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
                 <span className="flex min-w-0 items-center gap-2 font-semibold">
                   {/* A pulsing dot, the same as on the live view, marks a game still being played. */}
                   {!s.endedAt && <span aria-hidden className="live-dot h-2.5 w-2.5 shrink-0 rounded-full bg-good" />}
-                  <span className="truncate">{s.name}</span>
+                  <span className="truncate">{titleOf(s)}</span>
                 </span>
                 <span className="shrink-0 text-sm text-muted">
                   {t.common.rounds(rounds)}
@@ -38,7 +38,10 @@ export function SessionList({ sessions, players }: { sessions: Session[]; player
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted">
-                <span className="truncate">{s.players.map((p) => person(p.id).name).join(', ')}</span>
+                <span className="truncate">
+                  {dateBeside(s)}
+                  {s.players.map((p) => person(p.id).name).join(', ')}
+                </span>
                 {best && best[1].balance > 0 && (
                   <span className="shrink-0">
                     {person(best[0]).name} <span className="tabular text-good">{fmtSigned(best[1].balance)}</span>
@@ -67,8 +70,15 @@ export function HistoryPage() {
   // The choice is only offered when there are games hosted by someone else.
   const othersToo = all.some((s) => !isOwn(s, uid))
   const games: Games = othersToo && params.get('games') === 'own' ? 'own' : 'all'
-  const sessions = games === 'own' ? all.filter((s) => isOwn(s, uid)) : all
-  const show = (v: View, g: Games) => setParams({ ...(v === 'stats' ? { view: v } : {}), ...(g === 'own' ? { games: g } : {}) })
+  const search = params.get('q') ?? ''
+  const sessions = all.filter((s) => {
+    if (games === 'own' && !isOwn(s, uid)) return false
+    const person = peopleOf(s, players)
+    return matchesSearch(search, [s.name, fmtDate(s.createdAt), ...s.players.map((p) => person(p.id).name)])
+  })
+  const show = (v: View, g: Games, q = search) =>
+    // Each letter typed replaces the address, so the back button leaves the page.
+    setParams({ ...(v === 'stats' ? { view: v } : {}), ...(g === 'own' ? { games: g } : {}), ...(q ? { q } : {}) }, { replace: q !== search })
   const sorted = [...sessions].sort((a, b) => b.createdAt - a.createdAt)
   return (
     <section>
@@ -100,7 +110,21 @@ export function HistoryPage() {
           />
         </div>
       )}
-      {view === 'stats' ? (
+      {all.length > 1 && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => show(view, games, e.target.value)}
+          placeholder={t.history.search}
+          aria-label={t.history.search}
+          className="mt-3 h-11 w-full rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent"
+        />
+      )}
+      {search.trim() && sessions.length === 0 ? (
+        <p className="mt-4 text-muted" role="status">
+          {t.history.noMatch}
+        </p>
+      ) : view === 'stats' ? (
         <StatsView sessions={sessions} />
       ) : sorted.length === 0 ? (
         <p className="mt-4 text-muted">{t.history.none}</p>

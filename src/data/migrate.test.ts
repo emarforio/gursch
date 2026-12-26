@@ -22,7 +22,7 @@ const data = (players: Player[], sessions: Session[], currentSessionId?: string)
   settings: { defaultConfig: DEFAULT_CONFIG, ...(currentSessionId ? { currentSessionId } : {}) },
 })
 const repo = () =>
-  ({ savePlayer: vi.fn(), saveSession: vi.fn(), setShared: vi.fn(), saveSettings: vi.fn(), deletePlayer: vi.fn(), deleteSession: vi.fn(), subscribe: vi.fn() }) satisfies Repository
+  ({ savePlayer: vi.fn(), saveSession: vi.fn(), patchSession: vi.fn(), saveSettings: vi.fn(), deletePlayer: vi.fn(), deleteSession: vi.fn(), subscribe: vi.fn() }) satisfies Repository
 
 describe('importLocal', () => {
   it('copies only records the account does not have', () => {

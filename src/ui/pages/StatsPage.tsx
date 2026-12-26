@@ -9,7 +9,7 @@ import { useT } from '../../i18n'
 import type { Dictionary } from '../../i18n'
 import { Avatar } from '../components/Avatar'
 import { CardBars, LineChart, seriesColor } from '../components/Charts'
-import { fmtAverage, fmtMoney, fmtPercent, fmtSigned } from '../format'
+import { fmtAverage, fmtMoney, fmtPercent, fmtSigned, titleOf } from '../format'
 
 type Person = (id: string) => SessionPlayer
 
@@ -70,7 +70,7 @@ export function StatsView({ sessions: given }: { sessions: Session[] }) {
         <option value="">{t.stats.allSessions}</option>
         {sorted.map((s) => (
           <option key={s.id} value={s.id}>
-            {t.stats.sessionOption(s.name, s.rounds.length)}
+            {t.stats.sessionOption(titleOf(s), s.rounds.length)}
           </option>
         ))}
       </select>
@@ -231,6 +231,10 @@ function PlayerDetail(props: { p: PlayerStats; stats: Stats; person: Person; col
     })
     .filter((o) => o.took || o.paid)
     .sort((a, b) => b.net - a.net)
+  const sessionTitle = (id: string) => {
+    const s = sessions?.find((x) => x.id === id)
+    return s ? titleOf(s) : '?'
+  }
   const singles = Object.values(p.cards).reduce((s, n) => s + n, 0)
 
   return (
@@ -313,7 +317,7 @@ function PlayerDetail(props: { p: PlayerStats; stats: Stats; person: Person; col
                 {[...p.perSession].reverse().map((r) => (
                   <tr key={r.sessionId} className="border-t border-line">
                     <th scope="row" className="w-full max-w-0 truncate px-3 py-2 text-left font-medium">
-                      {sessions.find((s) => s.id === r.sessionId)?.name ?? '?'}
+                      {sessionTitle(r.sessionId)}
                     </th>
                     <td className={td}>{r.rounds}</td>
                     <td className={td}>{r.wins}</td>
