@@ -146,7 +146,7 @@ If you are signed in when you play, the game is in your history afterwards, whoe
 
 Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and the app pings whenever it is waiting for you, such as on your turn or when there is a trade to choose (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
 
-The cards everyone plays stay on the table in front of them, lowest first. Tap a player to see everything they have played this round. Each player's balance is shown by their name, and the standings, the money chart and the scores are below the table.
+The cards everyone plays stay on the table in front of them, lowest first. Tap a player to see everything they have played this round. Press the smiley in the corner of the table to show everyone an emoji above your seat for a moment. Each player's balance is shown by their name, and the standings, the money chart and the scores are below the table.
 
 When everyone has something to do at once, such as pressing "Ready to play", each player is marked with whether they have done it. Trades happen as soon as they can: in the first trade your cards go on the discard pile as soon as you pick them, and you get new ones once everyone before you, counting from the player who starts, has traded. In an open trade your trade is made as soon as you pick. The deck and the discard pile lie in the middle of the table. The discard pile is only shuffled into a new deck when the deck runs out.
 

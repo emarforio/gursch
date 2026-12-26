@@ -252,6 +252,35 @@ button {
   animation: your-turn 350ms ease-out;
 }
 
+/* Emotes in colour. Some systems have a text font that draws the common ones as black outlines. */
+.color-emoji {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+/* An emote popping up above a player, and fading at the end of the 3 seconds it is shown. */
+@keyframes emote {
+  0% {
+    transform: scale(0.3) translateY(1rem);
+    opacity: 0;
+  }
+  8% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  14%,
+  88% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.emote {
+  animation: emote 3s ease-out both;
+}
+
 /* The dot by "Live" on the shared view, which pulses slowly so it is plain the page updates by itself. */
 @keyframes live-dot {
   50% {
@@ -269,6 +298,7 @@ button {
   }
   .turn-marker[data-mine='true'],
   .your-turn,
+  .emote,
   .live-dot {
     animation: none;
   }

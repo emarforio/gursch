@@ -337,7 +337,7 @@ export function Table(props: Props) {
       {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
       {!isHost && <RulesNotice lobby={lobby} />}
 
-      <PokerTable game={game} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
+      <PokerTable code={lobby.id} game={game} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
       <Notices game={game} t={t} nameOf={nameOf} card={card} />
 

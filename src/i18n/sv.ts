@@ -315,6 +315,7 @@ export const sv: Dictionary = {
     starts: 'börjar',
     you: 'Du',
     yourHand: 'Din hand',
+    emotes: 'Reaktioner',
     cardCount: cards,
     faceUp: 'uppvänt',
     piles: (deck, discard) => `${cards(deck)} i leken · ${discard} slängda`,

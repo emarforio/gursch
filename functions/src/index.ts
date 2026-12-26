@@ -41,6 +41,7 @@ const lobbyRef = (code: string) => db.doc(`lobbies/${code}`)
 const secretRef = (code: string) => db.doc(`lobbies/${code}/secret/game`)
 const handRef = (code: string, uid: string) => db.doc(`lobbies/${code}/hands/${uid}`)
 
+const emoteRef = (code: string, uid: string) => db.doc(`lobbies/${code}/emotes/${uid}`)
 const sessionRef = (id: string) => db.doc(`sessions/${id}`)
 
 const refuse = (problem: LobbyProblem): LobbyResult => ({ ok: false, problem })
@@ -101,6 +102,8 @@ export const lobby = onCall(async (request): Promise<LobbyResult> => {
       tx.set(lobbyRef(code), change.lobby)
       tx.set(secretRef(code), { state: change.state } satisfies Secret)
       for (const [uid, hand] of Object.entries(change.hands)) tx.set(handRef(code, uid), hand satisfies HandDoc)
+      // Emotes are only for the moment, so nothing is left of them after the game.
+      if (change.lobby.status === 'closed') for (const uid of change.lobby.seats) tx.delete(emoteRef(code, uid))
       return { ok: true }
     })
   } catch (e) {
@@ -145,6 +148,7 @@ export const claimGuest = onCall(async (request): Promise<{ moved: number }> => 
         tx.set(handRef(code, to), handSnap.data() as HandDoc)
         tx.delete(handRef(code, from))
       }
+      tx.delete(emoteRef(code, from))
     })
   }
 
