@@ -18,6 +18,8 @@ export interface Repository {
   savePlayer(player: Player): void
   deletePlayer(id: string): void
   saveSession(session: Session): void
+  /** Turns the live link on or off. Separate from saveSession, as the server may be adding rounds at the same time. */
+  setShared(session: Session, shared: boolean): void
   deleteSession(id: string): void
   saveSettings(settings: Settings): void
 }

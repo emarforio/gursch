@@ -9,7 +9,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { setGlobalOptions } from 'firebase-functions/options'
 import { HttpsError, onCall } from 'firebase-functions/https'
-import { applyOp, cleanName, isConfig, isEmoji, LobbyError, newLobby, parseOp } from '../../src/domain/game/lobby'
+import { applyOp, cleanName, historyRecord, historyUpdate, isConfig, isEmoji, LobbyError, newLobby, parseOp } from '../../src/domain/game/lobby'
 import type { HandDoc, Lobby, LobbyProblem, Secret } from '../../src/domain/game/lobby'
 import { CODE_CHARS, CODE_LENGTH, REGION } from '../../src/domain/game/online'
 import type { LobbyResult } from '../../src/domain/game/online'
@@ -37,6 +37,8 @@ function newCode(): string {
 const lobbyRef = (code: string) => db.doc(`lobbies/${code}`)
 const secretRef = (code: string) => db.doc(`lobbies/${code}/secret/game`)
 const handRef = (code: string, uid: string) => db.doc(`lobbies/${code}/hands/${uid}`)
+
+const sessionRef = (id: string) => db.doc(`sessions/${id}`)
 
 const refuse = (problem: LobbyProblem): LobbyResult => ({ ok: false, problem })
 
@@ -81,6 +83,15 @@ export const lobby = onCall(async (request): Promise<LobbyResult> => {
       const secret = (secretSnap.data() as Secret | undefined) ?? { state: null }
       const change = applyOp(current, secret.state, op, { uid: auth.uid, now: Date.now(), random, newId: randomUUID })
       if (!change.changed) return { ok: true }
+
+      // The game is kept in the history of everyone at the table. A host may delete it
+      // while it is being played: then it stays deleted and the game goes on.
+      const session = change.lobby.session
+      const record = session && session !== current.session ? session : null
+      const inHistory = record && current.session ? (await tx.get(sessionRef(record.id))).exists : false
+
+      if (record && !current.session) tx.set(sessionRef(record.id), historyRecord(change.lobby, record))
+      else if (record && inHistory) tx.update(sessionRef(record.id), historyUpdate(record))
       tx.set(lobbyRef(code), change.lobby)
       tx.set(secretRef(code), { state: change.state } satisfies Secret)
       for (const [uid, hand] of Object.entries(change.hands)) tx.set(handRef(code, uid), hand satisfies HandDoc)

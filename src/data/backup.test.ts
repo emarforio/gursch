@@ -20,6 +20,7 @@ const round: Round = {
 const session: Session = {
   id: 's1',
   ownerUid: 'uid-1',
+  participants: ['uid-1', 'uid-2'],
   name: 'Friday',
   createdAt: 5,
   shared: true,
@@ -47,8 +48,8 @@ const exported = () => JSON.parse(exportBackup(data)) as Record<string, any>
 const parse = (file: unknown) => parseBackup(JSON.stringify(file))
 
 describe('backup', () => {
-  it('survives a round trip, without the owner and the sharing', () => {
-    const { ownerUid: _owner, ...rest } = session
+  it('survives a round trip, without what ties it to an account or a lobby', () => {
+    const { ownerUid: _owner, participants: _participants, lobby: _lobby, ...rest } = session
     expect(parseBackup(exportBackup(data))).toEqual({ ...data, sessions: [{ ...rest, shared: false }] })
   })
 

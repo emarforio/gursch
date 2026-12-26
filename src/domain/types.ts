@@ -46,7 +46,10 @@ export type SessionPlayer = Pick<Player, 'id' | 'name' | 'avatar'>
 
 export type Session = {
   id: string
+  /** The account that keeps the score: whoever saved a table game, or the host of an online one. */
   ownerUid?: string
+  /** The accounts that have this session in their history, always including the owner. Only set in the cloud. */
+  participants?: string[]
   name: string
   createdAt: number
   endedAt?: number
@@ -56,7 +59,7 @@ export type Session = {
   seats: string[]
   /** Manual override of the suggested deal for the next round. */
   dealOverride?: number
-  /** The code of the online lobby this game is played in, when it is played online. */
+  /** The code of the online lobby, for a game played online. The server keeps its score, so nobody can edit its rounds. */
   lobby?: string
   rounds: Round[]
 }

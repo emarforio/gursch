@@ -21,6 +21,7 @@ import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
+import { RulesDialog, RulesNotice } from './Rules'
 import { failureText } from './useLobby'
 
 type Props = {
@@ -40,6 +41,8 @@ type Props = {
   submit: (action: Action) => void
   nextRound: () => void
   endGame: () => void
+  /** Where the host changes the deal and money settings, shown below the scores. */
+  settings: ReactNode
 }
 
 /** Seconds after a round ends before the next one can be dealt, so everyone sees the result. */
@@ -77,6 +80,7 @@ export function Table(props: Props) {
   const [selected, setSelected] = useState<Card[]>([])
   const [taking, setTaking] = useState<Card[]>([])
   const [suggesting, setSuggesting] = useState(false)
+  const [showRules, setShowRules] = useState(false)
   const hand = props.hand ? sortCards(props.hand) : null
   const session = lobby.session
   const trick = game.trick
@@ -311,6 +315,15 @@ export function Table(props: Props) {
         </div>
         <Button
           size="sm"
+          className="ml-auto grid w-9 shrink-0 place-items-center px-0"
+          aria-label={t.common.dealAndMoney}
+          title={t.common.dealAndMoney}
+          onClick={() => setShowRules(true)}
+        >
+          <Icon name="settings" size={18} />
+        </Button>
+        <Button
+          size="sm"
           className="grid w-9 shrink-0 place-items-center px-0"
           aria-label={t.play.sound}
           aria-pressed={soundOn}
@@ -320,6 +333,9 @@ export function Table(props: Props) {
           <Icon name={soundOn ? 'soundOn' : 'soundOff'} size={18} className={soundOn ? '' : 'text-muted'} />
         </Button>
       </div>
+
+      {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
+      {!isHost && <RulesNotice lobby={lobby} />}
 
       <PokerTable game={game} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
@@ -345,6 +361,7 @@ export function Table(props: Props) {
           <SettleUp session={session} person={person} />
         </>
       )}
+      {props.settings}
       {isHost && (
         <div className="mt-6 flex justify-end">
           <ConfirmButton label={t.play.endGame} icon="flag" onConfirm={props.endGame} />

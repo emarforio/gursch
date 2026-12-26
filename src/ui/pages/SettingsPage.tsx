@@ -3,6 +3,7 @@ import { backupFileName, exportBackup, parseBackup } from '../../data/backup'
 import { firebaseConfigured } from '../../data/config'
 import { importLocal, markImport, pendingImport } from '../../data/migrate'
 import { deleteAccount, localRepo, signIn, signOut, snapshotOf, SYNC_UNREACHABLE, useStore } from '../../data/store'
+import { isOwn } from '../../domain/session'
 import { setLanguageChoice, useLanguage, useT } from '../../i18n'
 import type { LanguageChoice } from '../../i18n'
 import { Avatar } from '../components/Avatar'
@@ -333,10 +334,12 @@ function Backup() {
   const settings = useStore((s) => s.settings)
   const fileRef = useRef<HTMLInputElement>(null)
   const [result, setResult] = useState<BackupResult | null>(null)
+  // Games other people hosted are theirs, so they are not part of this user's backup.
+  const own = sessions.filter((s) => isOwn(s, user?.uid ?? null))
   const data = { players, sessions, settings }
 
   function download() {
-    const url = URL.createObjectURL(new Blob([exportBackup(data)], { type: 'application/json' }))
+    const url = URL.createObjectURL(new Blob([exportBackup({ ...data, sessions: own })], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
     link.download = backupFileName()
@@ -370,7 +373,7 @@ function Backup() {
       <p className="text-muted">{user ? t.backup.noteAccount : t.backup.noteDevice}</p>
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" tabIndex={-1} aria-hidden onChange={pick} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button className={withIcon} onClick={download} disabled={players.length + sessions.length === 0}>
+        <Button className={withIcon} onClick={download} disabled={players.length + own.length === 0}>
           <Icon name="download" size={18} />
           {t.backup.export}
         </Button>

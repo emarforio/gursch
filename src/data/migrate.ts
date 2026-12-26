@@ -1,3 +1,4 @@
+import { detached } from '../domain/session'
 import type { Data, Repository } from './repository'
 
 const key = (uid: string) => `gursch.v1.import.${uid}`
@@ -40,12 +41,13 @@ export function pendingImport(local: Data, account: Data) {
 /**
  * Copies this device's players and sessions into the account. Records are
  * matched by id and never overwritten, so running it twice is harmless. The
- * local data is left in place.
+ * local data is left in place. An online game becomes an ordinary session, as
+ * only the server can vouch for its scores.
  */
 export function importLocal(local: Data, account: Data, repo: Repository): { players: number; sessions: number } {
   const { players, sessions } = pendingImport(local, account)
   players.forEach((p) => repo.savePlayer(p))
-  sessions.forEach((s) => repo.saveSession(s))
+  sessions.forEach((s) => repo.saveSession(detached(s)))
   // Carry over a game in progress if the account has none.
   const running = local.settings.currentSessionId
   const accountRunning = account.sessions.some((s) => s.id === account.settings.currentSessionId && !s.endedAt)

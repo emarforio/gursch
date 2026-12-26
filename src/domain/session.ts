@@ -16,6 +16,22 @@ export function currentDeal(session: Session): number {
   return Math.min(Math.max(cards, 1), maxDeal(session.seats.length))
 }
 
+/** Whether this is the user's own session. One without an owner is saved on the device only. */
+export function isOwn(session: Session, uid: string | null): boolean {
+  return session.ownerUid === undefined || session.ownerUid === uid
+}
+
+/** Whether the user can change the rounds, players and settings: their own session, and not one the server keeps the score of. */
+export function isEditable(session: Session, uid: string | null): boolean {
+  return isOwn(session, uid) && session.lobby === undefined
+}
+
+/** A copy tied to no account or lobby, for a backup or for moving between the device and an account. */
+export function detached(session: Session): Session {
+  const { ownerUid: _owner, participants: _participants, lobby: _lobby, ...rest } = session
+  return { ...rest, shared: false }
+}
+
 export type PlayerTotals = {
   rounds: number
   wins: number

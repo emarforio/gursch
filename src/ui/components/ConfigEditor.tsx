@@ -54,7 +54,8 @@ export function ConfigEditor({ config, onChange, playerCount, showStartCards }: 
         <Segmented
           label={t.config.dealRule}
           value={rule.mode}
-          onChange={(mode) => setRule({ mode, fixed: mode === 'fixed' ? (rule.fixed ?? config.startCards) : rule.fixed })}
+          // No `fixed: undefined`: it reaches the server as null, which it refuses.
+          onChange={(mode) => setRule(mode === 'fixed' ? { mode, fixed: rule.fixed ?? config.startCards } : { mode })}
           options={[
             { value: 'difference', label: t.config.difference },
             { value: 'loserScore', label: t.config.loserScore },

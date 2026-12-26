@@ -53,7 +53,7 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
       ) : !session.shared ? (
         <>
           <p className="mt-1 text-muted">{t.share.anyoneCan}</p>
-          <Button className="mt-3 flex items-center gap-2" onClick={() => repo.saveSession({ ...session, shared: true })}>
+          <Button className="mt-3 flex items-center gap-2" onClick={() => repo.setShared(session, true)}>
             <Icon name="share" size={18} />
             {t.share.create}
           </Button>
@@ -83,7 +83,7 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
               <Icon name="watch" size={16} />
               {t.share.open}
             </a>
-            <Button size="sm" className="flex items-center gap-1.5" onClick={() => repo.saveSession({ ...session, shared: false })}>
+            <Button size="sm" className="flex items-center gap-1.5" onClick={() => repo.setShared(session, false)}>
               <Icon name="close" size={16} />
               {t.share.stop}
             </Button>

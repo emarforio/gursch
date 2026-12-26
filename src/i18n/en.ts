@@ -206,7 +206,7 @@ export const en = {
     notNow: 'Not now',
     deleteTitle: 'Delete account',
     deleteNote:
-      'Removes your account and everything saved in it, and share links stop working. This cannot be undone. You are asked to sign in with Google once more to confirm.',
+      'Removes your account and everything saved in it, and share links stop working. Online games you hosted disappear for the others too. This cannot be undone. You are asked to sign in with Google once more to confirm.',
     keepCopy: 'Keep a copy of my players and sessions on this device',
     delete: 'Delete my account',
     deleteConfirm: 'Yes, delete my account',
@@ -301,6 +301,11 @@ export const en = {
     closedNote: 'The host has ended the game. These are the final scores.',
     remove: (name: string) => `Remove ${name}`,
     yourAvatar: 'Your avatar',
+    settingsNote: 'Changes apply from the next round, and the others are told. The round being played keeps its settings.',
+    rulesChanged: 'The host has changed the settings',
+    fromNextRound: 'From the next round',
+    inUseNow: 'In use now',
+    gotIt: 'Got it',
   },
 
   play: {
@@ -429,6 +434,10 @@ export const en = {
     inProgress: 'in progress',
     view: 'Show',
     sessions: 'Sessions',
+    online: 'online',
+    games: 'Games',
+    allGames: 'All games',
+    ownGames: 'Hosted by me',
   },
 
   newSession: {
@@ -486,6 +495,8 @@ export const en = {
     end: 'End session',
     reopen: 'Reopen session',
     delete: 'Delete session',
+    deleteOnlineNote: 'Deleting it removes it from the history of everyone who played.',
+    hostedBy: (name: string) => `Hosted by ${name}`,
   },
 
   shared: {

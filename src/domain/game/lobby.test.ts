@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../types'
 import { sortCards } from './cards'
 import type { Action, GameState } from './engine'
-import { applyOp, EMOJIS, LobbyError, newLobby, parseOp } from './lobby'
+import { applyOp, EMOJIS, historyRecord, historyUpdate, LobbyError, newLobby, parseOp } from './lobby'
 import type { HandDoc, Lobby, LobbyOp } from './lobby'
 import { cardsToPlay } from './trick'
 
@@ -43,6 +43,20 @@ function table() {
     return null
   }
   return { db, run, problem }
+}
+
+/** Plays the round being played to its end, without any trades. */
+function playRound(db: ReturnType<typeof table>['db'], run: ReturnType<typeof table>['run']) {
+  const game = () => db.lobby.game!
+  if (game().phase === 'firstTrade') run(game().leaderId, { op: 'act', action: { type: 'chooseTrade', cards: [] } })
+  for (const uid of game().seats) run(uid, { op: 'act', action: { type: 'ready' } })
+  for (let i = 0; game().phase === 'play'; i++) {
+    expect(i).toBeLessThan(50)
+    const turn = game().trick!.turnId!
+    const n = Math.max(1, cardsToPlay(game().trick!, turn))
+    run(turn, { op: 'act', action: { type: 'play', cards: sortCards(db.hands[turn]!.cards).slice(0, n) } })
+  }
+  expect(game().phase).toBe('over')
 }
 
 describe('a lobby', () => {
@@ -120,6 +134,51 @@ describe('a lobby', () => {
     expect(db.lobby.status).toBe('closed')
     expect(db.lobby.session!.endedAt).toBe(2)
     expect(problem('host', { op: 'end' })).toBe('closed')
+  })
+
+  it('lets the host change the settings for the rounds to come', () => {
+    const { db, run, problem } = table()
+    const square = { ...DEFAULT_CONFIG, formula: 'max_score^2' }
+    const fixed = { ...square, startCards: 9, dealRule: { mode: 'fixed' as const, fixed: 3, capBelowMax: 1 } }
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    run('host', { op: 'start', sessionName: 'Today' })
+    expect(problem('bo', { op: 'config', config: square })).toBe('notHost')
+
+    // Changed while a round is being played: that round is settled with the settings it started with.
+    run('host', { op: 'config', config: square })
+    expect(db.lobby.session!.config.formula).toBe(DEFAULT_CONFIG.formula)
+    playRound(db, run)
+    expect(db.lobby.session!.rounds[0]!.formula).toBe(DEFAULT_CONFIG.formula)
+
+    // Changed between rounds: it counts straight away, but the start cards stay as they were.
+    run('host', { op: 'config', config: fixed })
+    expect(db.lobby.session!.config).toEqual({ ...fixed, startCards: DEFAULT_CONFIG.startCards })
+    run('bo', { op: 'next', round: 1 })
+    expect(db.lobby.game!.cardsDealt).toBe(3)
+
+    // A change made during the round is picked up by the next one.
+    run('host', { op: 'config', config: DEFAULT_CONFIG })
+    playRound(db, run)
+    expect(db.lobby.session!.rounds[1]!.formula).toBe('max_score^2')
+    run('bo', { op: 'next', round: 2 })
+    expect(db.lobby.session!.config.formula).toBe(DEFAULT_CONFIG.formula)
+  })
+
+  it('keeps the game in the history of everyone who was seated', () => {
+    const { db, run } = table()
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    run('cy', { op: 'join', name: 'Cy', emoji: EMOJIS[2] })
+    run('cy', { op: 'leave', uid: 'cy' })
+    run('host', { op: 'start', sessionName: 'Today' })
+    expect(historyRecord(db.lobby, db.lobby.session!)).toMatchObject({ ownerUid: 'host', participants: ['host', 'bo'], lobby: 'abc', shared: false })
+
+    playRound(db, run)
+    expect(historyUpdate(db.lobby.session!).rounds).toHaveLength(1)
+    // Sharing is the host's choice, so an update never touches it.
+    expect(historyUpdate(db.lobby.session!)).not.toHaveProperty('shared')
+    expect(historyUpdate(db.lobby.session!)).not.toHaveProperty('endedAt')
+    run('host', { op: 'end' })
+    expect(historyUpdate(db.lobby.session!).endedAt).toBe(2)
   })
 
   it('refuses a full table', () => {
