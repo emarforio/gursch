@@ -2,6 +2,8 @@ import { currentDeal, sessionTotals } from '../../domain/session'
 import type { Round, Session, SessionPlayer } from '../../domain/types'
 import { useT } from '../../i18n'
 import { fmtMoney, fmtSigned } from '../format'
+import { EmoteBubbles } from '../online/Emotes'
+import type { Shown } from '../online/Emotes'
 import { Avatar } from './Avatar'
 import { Felt, onEllipse, seatAngle } from './Felt'
 
@@ -10,6 +12,8 @@ type Props = {
   person: (id: string) => SessionPlayer
   /** Laid out for a wide landscape screen, with what is happening written on the felt. */
   wide: boolean
+  /** What the players of an online game are emoting. */
+  emotes: Shown
 }
 
 /**
@@ -18,7 +22,7 @@ type Props = {
  * lying in front of them. The winner of that round has a crown and the loser a
  * sad face. The middle of the table shows the next deal.
  */
-export function LiveTable({ session, person, wide }: Props) {
+export function LiveTable({ session, person, wide, emotes }: Props) {
   const t = useT()
   const order = session.seats
   const crowded = order.length > 6
@@ -85,6 +89,7 @@ export function LiveTable({ session, person, wide }: Props) {
           </div>
         )
       })}
+      <EmoteBubbles shown={emotes} seats={order} nameOf={(id) => person(id).name} place={(i) => onEllipse(seatAngle(i, order.length), seatX, seatY)} big={wide} />
     </div>
   )
 }

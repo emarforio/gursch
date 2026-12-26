@@ -139,6 +139,7 @@ sessions/{sessionId}
 lobbies/{code}                 online game: public table and members, see "Online play"
 lobbies/{code}/hands/{uid}
 lobbies/{code}/secret/game
+lobbies/{code}/emotes/{uid}
 ```
 
 Security rules:
@@ -310,6 +311,7 @@ The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, sh
 | `lobbies/{code}` | status, host, members (name, emoji avatar), seating, config, the session with the scores, the public game | anyone with the code | the function |
 | `lobbies/{code}/hands/{uid}` | the player's cards, and which of them came in the latest trade | that player | the function |
 | `lobbies/{code}/secret/game` | the full game state, including the deck | nobody | the function |
+| `lobbies/{code}/emotes/{uid}` | the player's latest emote | anyone with the code | that player; the function deletes it |
 
 - The code is six letters and digits that cannot be confused (no `i l o 0 1`). The link is `/lobby/{code}`.
 - When a round ends the function adds it to the session as a normal `Round` (finish, scores, tie-break starter, winner, loser, amount from the formula). Players' ids in that session are their Firebase uids. The function also writes the session to `sessions/{id}`, see "Shared online history".
@@ -355,6 +357,15 @@ Only players signed in with Google can create a lobby, so every online game has 
 - The layout does not jump while playing. The bottom bar keeps fixed room for the prompt, the hand and an error line, and within a phase its buttons stay in place and are disabled when there is nothing to do, instead of appearing and disappearing. Notices sit below the table so they never push it down.
 
 - The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
+
+### Emotes
+
+Built on 2026-12-26. A player can send one of 12 emojis from a button in the corner of the table. It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.
+
+- They are written by the devices straight to `lobbies/{code}/emotes/{uid}`, not through the function, so they are quick. Each player has one document that the next emote overwrites, and the function deletes them when the game ends. Nothing is kept.
+- The rules check that the sender has a seat, that the game is on, that the emoji is on the list, and that a second has passed. The list is in both `emotes.ts` and `firestore.rules`, and a test checks that they match.
+- What was sent before the page was opened, or while it was offline, is not shown.
+- No chat, and no ready-made phrases (Erik): the keyboard would cover the hand, and players are usually in the same room or on a call.
 
 ### How the app reads the rules
 

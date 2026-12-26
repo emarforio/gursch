@@ -321,6 +321,7 @@ export const en = {
     starts: 'starts',
     you: 'You',
     yourHand: 'Your hand',
+    emotes: 'Emotes',
     cardCount: cards,
     faceUp: 'face up',
     piles: (deck: number, discard: number) => `${cards(deck)} in the deck · ${discard} discarded`,

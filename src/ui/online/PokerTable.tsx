@@ -13,9 +13,12 @@ import { Felt, onEllipse as at, seatAngle } from '../components/Felt'
 import { Icon } from '../components/Icon'
 import { fmtSigned } from '../format'
 import { CardFace, CardTag } from './CardFace'
+import { EmoteBubbles, EmoteTray, useEmotes } from './Emotes'
 import type { CardSize } from './CardFace'
 
 type Props = {
+  /** The lobby, whose emotes are shown. */
+  code: string
   game: PublicGame
   /** The scores so far, for each player's balance. */
   session: Session | null
@@ -126,7 +129,7 @@ function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
  * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ game, session, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
@@ -144,6 +147,7 @@ export function PokerTable({ game, session, me, nameOf, emojiOf }: Props) {
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
+  const emotes = useEmotes(code)
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
   const box = useRef<HTMLDivElement>(null)
@@ -235,6 +239,8 @@ export function PokerTable({ game, session, me, nameOf, emojiOf }: Props) {
             </div>
           )
         })}
+        <EmoteBubbles shown={emotes} seats={order} nameOf={nameOf} place={seatAt} />
+        {me && <EmoteTray code={code} me={me} />}
       </div>
       {viewing && <History id={viewing} name={viewing === me ? null : nameOf(viewing)} game={game} onClose={() => setViewing(null)} />}
     </>

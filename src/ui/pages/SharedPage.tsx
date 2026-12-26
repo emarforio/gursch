@@ -9,6 +9,7 @@ import { MoneyChart, Standings } from '../components/SessionStats'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { dateBeside, fmtMoney, peopleOf, titleOf } from '../format'
+import { useEmotes } from '../online/Emotes'
 import { useWakeLock } from '../wakeLock'
 
 type State = { status: 'loading' } | { status: 'missing' } | { status: 'error' } | { status: 'ok'; session: Session }
@@ -99,6 +100,7 @@ function Spectate({ session }: { session: Session }) {
   const rounds = session.rounds.length
   const last = session.rounds.at(-1)
   const ended = session.endedAt !== undefined
+  const emotes = useEmotes(ended ? null : (session.lobby ?? null))
   const panel = 'rounded-xl bg-surface'
 
   return (
@@ -116,7 +118,7 @@ function Spectate({ session }: { session: Session }) {
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 wall:min-h-0 wall:flex-1 wall:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <div className="wall:relative wall:min-h-0 wall:[container-type:size]">
-            <LiveTable session={session} person={person} wide={wall} />
+            <LiveTable session={session} person={person} wide={wall} emotes={emotes} />
           </div>
 
           {!wall && (

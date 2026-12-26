@@ -58,6 +58,24 @@ service cloud.firestore {
         allow get: if request.auth != null && request.auth.uid == uid;
       }
 
+      // Emotes: one document per player, overwritten by the next one. Anyone watching sees them.
+      // Only a player at the table can send, while the game is on, and at most one a second.
+      match /emotes/{uid} {
+        function isEmote() {
+          let data = request.resource.data;
+          let lobby = get(/databases/$(database)/documents/lobbies/$(code)).data;
+          return request.auth != null && request.auth.uid == uid
+              && data.keys().hasOnly(['emoji', 'at'])
+              && data.at == request.time
+              && data.emoji in ['😂', '😭', '😡', '🤔', '😎', '😱', '🥳', '😴', '👏', '🔥', '💩', '🍺']
+              && lobby.status == 'playing'
+              && uid in lobby.seats;
+        }
+        allow read: if true;
+        allow create: if isEmote();
+        allow update: if isEmote() && request.time > resource.data.at + duration.value(1, 's');
+      }
+
       // The deck and everyone's cards are never read by a device (the secret subcollection has no rule).
     }
   }
