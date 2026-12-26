@@ -190,6 +190,8 @@ export const sv: Dictionary = {
     notInAccount: (p, s) =>
       `Den här enheten har ${playersAndSessions(p, s)} som sparades innan du loggade in och som inte finns i ditt konto.`,
     copy: 'Kopiera till mitt konto',
+    removeFromDevice: 'Ta bort från enheten',
+    removedFromDevice: (p, s) => `Tog bort ${playersAndSessions(p, s)} från den här enheten.`,
     copied: (p, s) => `Kopierade ${playersAndSessions(p, s)} till ditt konto.`,
     signOut: 'Logga ut',
     afterSignOut: 'När du har loggat ut ser du det som är sparat på den här enheten igen.',

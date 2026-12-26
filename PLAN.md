@@ -67,7 +67,7 @@ Rules for the code:
 
 - **Logged out:** `localRepo`. Everything works except sharing.
 - **Logged in:** `firestoreRepo`. Firestore's persistent cache keeps the app usable offline.
-- **First login with local data present:** ask once whether to copy the local data into the account. Records are merged by id. Local data is left in place and shown again after logout.
+- **First login with local data present:** ask once whether to copy the local data into the account. Records are merged by id. Local data is left in place and shown again after logout. As long as some of it is not in the account, Settings offers to copy it or to remove it from the device.
 
 No two-way sync engine is built. One repository is active at a time.
 

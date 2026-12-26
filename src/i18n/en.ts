@@ -196,6 +196,8 @@ export const en = {
     notInAccount: (p: number, s: number) =>
       `This device has ${playersAndSessions(p, s)} saved from before you signed in that ${p + s === 1 ? 'is' : 'are'} not in your account.`,
     copy: 'Copy to my account',
+    removeFromDevice: 'Remove from this device',
+    removedFromDevice: (p: number, s: number) => `Removed ${playersAndSessions(p, s)} from this device.`,
     copied: (p: number, s: number) => `Copied ${playersAndSessions(p, s)} to your account.`,
     signOut: 'Sign out',
     afterSignOut: 'After signing out you see the data saved on this device again.',

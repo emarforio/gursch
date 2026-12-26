@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { backupFileName, exportBackup, parseBackup } from '../../data/backup'
 import { firebaseConfigured } from '../../data/config'
-import { importLocal, markImport, pendingImport } from '../../data/migrate'
+import { importLocal, markImport, pendingImport, removePending } from '../../data/migrate'
 import { deleteAccount, localRepo, signOut, snapshotOf, SYNC_UNREACHABLE, useStore } from '../../data/store'
 import { isOwn } from '../../domain/session'
 import { setLanguageChoice, useLanguage, useT } from '../../i18n'
 import type { LanguageChoice } from '../../i18n'
 import { Button } from '../components/Button'
-import { Segmented } from '../components/Controls'
+import { ConfirmButton, Segmented } from '../components/Controls'
 import { Profile } from '../components/Profile'
 import { SignInButton } from '../components/SignInButton'
 import { Flag } from '../components/Flag'
@@ -37,6 +37,9 @@ export function useImport() {
   const players = useStore((s) => s.players)
   const sessions = useStore((s) => s.sessions)
   const settings = useStore((s) => s.settings)
+  // The device's data is not in the store while signed in, so it is followed here.
+  const [, refresh] = useState(0)
+  useEffect(() => localRepo.subscribe(() => refresh((n) => n + 1)), [])
   const local = snapshotOf(localRepo)
   if (!user || loading || !local) return null
   const account = { players, sessions, settings }
@@ -50,6 +53,7 @@ export function useImport() {
       markImport(user.uid, 'done')
       return done
     },
+    remove: () => removePending(local, account, localRepo),
   }
 }
 
@@ -62,6 +66,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState<{ players: number; sessions: number } | null>(null)
+  const [removed, setRemoved] = useState<{ players: number; sessions: number } | null>(null)
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -101,11 +106,27 @@ export function SettingsPage() {
           {pending && pending.players + pending.sessions > 0 && (
             <div className="mt-5 rounded-xl bg-surface p-3">
               <p>{t.account.notInAccount(pending.players, pending.sessions)}</p>
-              <Button className={`mt-3 ${withIcon}`} onClick={() => setCopied(pending.run())}>
-                <Icon name="copy" size={18} />
-                {t.account.copy}
-              </Button>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="primary" className="flex items-center gap-1.5" onClick={() => setCopied(pending.run())}>
+                  <Icon name="copy" size={16} />
+                  {t.account.copy}
+                </Button>
+                <ConfirmButton
+                  label={t.account.removeFromDevice}
+                  icon="trash"
+                  danger
+                  onConfirm={() => {
+                    setCopied(null)
+                    setRemoved(pending.remove())
+                  }}
+                />
+              </div>
             </div>
+          )}
+          {removed && (
+            <p className="mt-3 text-good" role="status">
+              {t.account.removedFromDevice(removed.players, removed.sessions)}
+            </p>
           )}
           {copied && (
             <p className="mt-3 text-good" role="status">
