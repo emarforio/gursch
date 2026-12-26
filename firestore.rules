@@ -58,7 +58,7 @@ service cloud.firestore {
         allow get: if request.auth != null && request.auth.uid == uid;
       }
 
-      // Emotes: one document per player, overwritten by the next one. Anyone watching sees them.
+      // Emotes: one document per player, overwritten by the next one and deleted once shown. Anyone watching sees them.
       // Only a player at the table can send, while the game is on, and at most one a second.
       match /emotes/{uid} {
         function isEmote() {
@@ -74,6 +74,9 @@ service cloud.firestore {
         allow read: if true;
         allow create: if isEmote();
         allow update: if isEmote() && request.time > resource.data.at + duration.value(1, 's');
+        // Not at once, or deleting would be a way round the limit.
+        allow delete: if request.auth != null && request.auth.uid == uid
+                      && request.time > resource.data.at + duration.value(1, 's');
       }
 
       // The deck and everyone's cards are never read by a device (the secret subcollection has no rule).

@@ -302,7 +302,7 @@ Changed on 2026-11-30 at Erik's request: so that nobody can, even in theory, see
 
 The operations are `join` (also changes name and avatar), `leave` (yourself, or the host removing someone), `rename`, `seats` and `start` (host only, before the game), `config` (host only, also during the game: a round being played keeps its settings and the change applies from the next one), `act` (a move in the game), `next` (anyone seated; it carries the round number, so two presses deal once) and `end` (host only). `parseOp` checks every request from a device before it is used.
 
-The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, shared by the app and the function). esbuild bundles the domain code into `functions/lib/index.js`; firebase.json runs the build before each deploy. CI does not deploy functions or rules: run `firebase deploy --only functions,firestore:rules` after changing them.
+The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, shared by the app and the function). esbuild bundles the domain code into `functions/lib/index.js`; firebase.json runs the build before each deploy. CI does not deploy functions or rules: run `firebase deploy --only functions,firestore` after changing them.
 
 ### Firestore
 
@@ -311,7 +311,7 @@ The function runs in `europe-west1` (`REGION` in `src/domain/game/online.ts`, sh
 | `lobbies/{code}` | status, host, members (name, emoji avatar), seating, config, the session with the scores, the public game | anyone with the code | the function |
 | `lobbies/{code}/hands/{uid}` | the player's cards, and which of them came in the latest trade | that player | the function |
 | `lobbies/{code}/secret/game` | the full game state, including the deck | nobody | the function |
-| `lobbies/{code}/emotes/{uid}` | the player's latest emote | anyone with the code | that player; the function deletes it |
+| `lobbies/{code}/emotes/{uid}` | the player's latest emote | anyone with the code | that player; also deleted by the function and by expiry |
 
 - The code is six letters and digits that cannot be confused (no `i l o 0 1`). The link is `/lobby/{code}`.
 - When a round ends the function adds it to the session as a normal `Round` (finish, scores, tie-break starter, winner, loser, amount from the formula). Players' ids in that session are their Firebase uids. The function also writes the session to `sessions/{id}`, see "Shared online history".
@@ -362,7 +362,9 @@ Only players signed in with Google can create a lobby, so every online game has 
 
 Built on 2026-12-26. A player can send one of 12 emojis from a button in the corner of the table. It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.
 
-- They are written by the devices straight to `lobbies/{code}/emotes/{uid}`, not through the function, so they are quick. Each player has one document that the next emote overwrites, and the function deletes them when the game ends. Nothing is kept.
+- They are written by the devices straight to `lobbies/{code}/emotes/{uid}`, not through the function, so they are quick. Firebase has no way to send something to other browsers without writing it, and a separate messaging service was not thought worth it (Erik, 2026-12-26).
+- Nothing is kept on purpose. Each player has one document, which the next emote overwrites and the sender's app deletes after the 3 seconds. If the app is closed before that, the last emote is deleted when the player opens the table again, when the game ends, or by Firestore's own expiry, usually within a day (`firestore.indexes.json`), whichever comes first.
+- An emote sent without a connection is dropped, never sent late.
 - The rules check that the sender has a seat, that the game is on, that the emoji is on the list, and that a second has passed. The list is in both `emotes.ts` and `firestore.rules`, and a test checks that they match.
 - What was sent before the page was opened, or while it was offline, is not shown.
 - No chat, and no ready-made phrases (Erik): the keyboard would cover the hand, and players are usually in the same room or on a call.
@@ -444,10 +446,10 @@ The app is local-only until a Firebase project is configured. All SDK code is in
 3. Firestore: create the database in production mode.
 4. Copy `.env.example` to `.env` and fill in the web app's `firebaseConfig` values. Restart the dev server.
 5. Install the CLI (`npm i -g firebase-tools`), run `firebase login` and `firebase use --add`.
-6. Upgrade the project to the Blaze plan (needed for Cloud Functions), run `npm ci --prefix functions`, and deploy the rules and the dealer with `firebase deploy --only firestore:rules,functions`.
+6. Upgrade the project to the Blaze plan (needed for Cloud Functions), run `npm ci --prefix functions`, and deploy the rules and the dealer with `firebase deploy --only firestore,functions`.
 7. Deploy the site with `npm run build` and `firebase deploy --only hosting`.
 
-The live site is https://gursch.marfor.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules and the function are not deployed by CI: run `firebase deploy --only firestore:rules,functions` after changing them. `.github/workflows/test.yml` type-checks, tests and builds every push to `main` and every pull request, including ones from forks.
+The live site is https://gursch.marfor.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules and the function are not deployed by CI: run `firebase deploy --only firestore,functions` after changing them. `.github/workflows/test.yml` type-checks, tests and builds every push to `main` and every pull request, including ones from forks.
 
 When hosting on a domain other than the Firebase ones, add it under Authentication > Settings > Authorized domains.
 

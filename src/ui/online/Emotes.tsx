@@ -5,16 +5,14 @@ import type { Emote } from '../../domain/game/emotes'
 import { useT } from '../../i18n'
 import { Icon } from '../components/Icon'
 
-/** How long an emote stays above a player. */
-const SHOWN_MS = 3000
 /** How long until the same player can send another. A little longer than the one second the security rules ask for. */
 const COOLDOWN_MS = 1500
 
 /** The emote each player is showing. `n` tells one from the next, also when it is the same emoji. */
 export type Shown = Record<string, { emoji: string; n: number }>
 
-/** Follows the emotes in a lobby, each shown for a moment. Pass null when there is no game to follow. */
-export function useEmotes(code: string | null): Shown {
+/** Follows the emotes in a lobby, each shown for a moment. Pass null when there is no game to follow. `me` is this player, when at the table. */
+export function useEmotes(code: string | null, me: string | null = null): Shown {
   const [shown, setShown] = useState<Shown>({})
   useEffect(() => {
     if (!code) return
@@ -24,10 +22,10 @@ export function useEmotes(code: string | null): Shown {
     import('../../data/emotes')
       .then((mod) => {
         if (cancelled) return
-        stop = mod.watchEmotes(code, (uid, emoji) => {
+        stop = mod.watchEmotes(code, me, (uid, emoji) => {
           const n = ++count
           setShown((s) => ({ ...s, [uid]: { emoji, n } }))
-          setTimeout(() => setShown((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.n !== n))), SHOWN_MS)
+          setTimeout(() => setShown((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.n !== n))), mod.SHOWN_MS)
         })
       })
       .catch(() => {})
@@ -36,7 +34,7 @@ export function useEmotes(code: string | null): Shown {
       stop()
       setShown({})
     }
-  }, [code])
+  }, [code, me])
   return shown
 }
 

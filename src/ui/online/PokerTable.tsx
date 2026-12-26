@@ -147,7 +147,7 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
-  const emotes = useEmotes(code)
+  const emotes = useEmotes(code, me)
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
   const box = useRef<HTMLDivElement>(null)
