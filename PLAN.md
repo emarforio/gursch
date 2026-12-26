@@ -358,6 +358,17 @@ Only players signed in with Google can create a lobby, so every online game has 
 
 - The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
 
+### Playing back the cards
+
+Built on 2026-12-26, so it is easier to follow who is playing and whose turn it is. When players have no choice the engine plays for them, so the whole last trick can arrive in one update.
+
+- `framesBetween` in `playback.ts` works out the plays between two updates, in order, from the public game alone. The function sends nothing extra. `usePlayback` shows them one at a time.
+- A card slides from the player's seat to its spot in 0.3 seconds, and the player's own from their hand below the table. The turn marker moves once the card has landed.
+- The table is a moment behind the game. The player's own buttons are not: they can always act at once. Only the end of the round waits, so the crown, the scores and the amount owed come after the last card.
+- Opening the page, or coming back to it, shows the game as it is. The same goes when updates have been missed.
+- With "reduce motion" on, nothing slides, but the plays still come one at a time.
+- Next: stars and sounds for a doffel, troffel and foffel, growing with how rare they are.
+
 ### Emotes
 
 Built on 2026-12-26. A player can send one of 16 emotes from a button in the corner of the table: eight emojis for banter, and eight of the game's own with **Gurka**, a cucumber, as that is another name of the game (added 2026-12-26). It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.
@@ -384,7 +395,7 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 - Mixed cards that all match or beat the bar keep the player in the trick but neither take the lead nor raise the bar (changed 2026-11-30 after Erik's game: an 8 and a 10 on two 7s left the doffel leading).
 - A top-up that matches or beats the bar takes the lead and its value becomes the bar. A player who is out still follows the rule when topping up but cannot take the lead.
 - If the deck and discard pile run out while tied players draw for the leader, the first of them in seat order leads.
-- With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played and shown at once.
+- With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played, and shown one player at a time (since 2026-12-26; see "Playing back the cards").
 - When the cards a player must play are their whole hand, such as their last card, the app plays them without asking (`playForced` in `engine.ts`).
 
 ### Shared online history

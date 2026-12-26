@@ -89,11 +89,11 @@ export function playDeal(cards = 4) {
   for (let i = 0; i < n; i++) noise(a, a.currentTime + i * 0.07, 0.16, 900, 3200, 0.25)
 }
 
-/** Cards put on the table. */
-export function playCard() {
+/** Cards put on the table, after `delay` seconds when they are still on their way. */
+export function playCard(delay = 0) {
   const a = ready()
   if (!a) return
-  noise(a, a.currentTime, 0.06, 2500, 1200, 0.3)
+  noise(a, a.currentTime + delay, 0.06, 2500, 1200, 0.3)
 }
 
 /** Your turn: a short, clear ping. Phones that can also vibrate briefly. */

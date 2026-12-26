@@ -6,6 +6,7 @@ import type { Card } from '../../domain/game/cards'
 import { awaiting, fromSeat, maxOpenTrade } from '../../domain/game/engine'
 import type { Action, PublicGame } from '../../domain/game/engine'
 import type { Lobby, LobbyProblem } from '../../domain/game/lobby'
+import { SLIDE_MS } from '../../domain/game/playback'
 import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
 import type { Dictionary } from '../../i18n'
 import { useT } from '../../i18n'
@@ -23,6 +24,7 @@ import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
 import { RulesDialog, RulesNotice } from './Rules'
 import { failureText } from './useLobby'
+import { usePlayback } from './usePlayback'
 
 type Props = {
   lobby: Lobby
@@ -75,18 +77,25 @@ const toggle = (list: Card[], card: Card) => (list.includes(card) ? list.filter(
 
 /** The game as one player sees it: everyone's public cards, the prompt, and their own hand with what they can do. */
 export function Table(props: Props) {
-  const { lobby, game, me, isHost, busy, nameOf, submit } = props
+  const { lobby, me, isHost, busy, nameOf, submit } = props
+  // The table is a moment behind, as it shows the cards being played one at a time.
+  const { game: shown, placed } = usePlayback(props.game, lobby.round)
+  // What the player can do never waits for that, except that the round is not over until its last card is shown.
+  const ending = props.game.phase === 'over' && shown.phase !== 'over'
+  const game = ending ? shown : props.game
   const t = useT()
   const [selected, setSelected] = useState<Card[]>([])
   const [taking, setTaking] = useState<Card[]>([])
   const [suggesting, setSuggesting] = useState(false)
   const [showRules, setShowRules] = useState(false)
-  const hand = props.hand ? sortCards(props.hand) : null
-  const session = lobby.session
+  // Cards of this player's that are not yet shown on the table are still in the hand.
+  const hand = props.hand ? sortCards([...props.hand, ...(me ? playedBy(props.game, me).filter((c) => !playedBy(shown, me).includes(c) && !props.hand!.includes(c)) : [])]) : null
+  // The scores of the round wait for its last card too.
+  const session = ending && lobby.session ? { ...lobby.session, rounds: lobby.session.rounds.slice(0, lobby.round - 1) } : lobby.session
   const trick = game.trick
 
   useWakeLock(true)
-  useTableSounds(lobby, game, me, props.hand)
+  useTableSounds(lobby, props.game, shown, me, props.hand)
   const cooldown = useCooldown(game.phase === 'over' ? `${lobby.round}` : null, NEXT_ROUND_COOLDOWN)
 
   // A new step of the game starts with nothing selected.
@@ -257,7 +266,7 @@ export function Table(props: Props) {
 
     case 'play': {
       if (!trick) break
-      const mine = me !== null && trick.turnId === me && hand !== null
+      const mine = !ending && me !== null && trick.turnId === me && hand !== null
       if (mine) {
         prompt = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
         pickHand = true
@@ -298,12 +307,12 @@ export function Table(props: Props) {
   // Once picked, the trade is made at once, so the cards are no longer on offer.
   const offered = game.phase === 'openTake' && me && !chosen ? sortCards(game.open?.offered[me] ?? []) : []
   const myTurn = me !== null && turnOf(game) === me
-  const waiting = waitingKey(lobby, game, me)
+  const waiting = waitingKey(lobby, props.game, me)
   // During your turn in a trick, the cards that cannot be part of any allowed play are not tappable.
   const playable = useMemo(() => {
-    if (game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
+    if (ending || game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
     return selectable(trick, me, hand, selected)
-  }, [game.phase, trick, me, hand, selected])
+  }, [ending, game.phase, trick, me, hand, selected])
   const soundOn = useSoundOn()
 
   return (
@@ -337,7 +346,7 @@ export function Table(props: Props) {
       {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
       {!isHost && <RulesNotice lobby={lobby} />}
 
-      <PokerTable code={lobby.id} game={game} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
+      <PokerTable code={lobby.id} game={shown} placed={placed} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
       <Notices game={game} t={t} nameOf={nameOf} card={card} />
 
@@ -426,6 +435,9 @@ export function Table(props: Props) {
 
 type NoticeProps = { game: PublicGame; t: Dictionary; nameOf: (uid: string) => string; card: (c: Card) => string }
 
+/** Every card a player has played this round. */
+const playedBy = (game: PublicGame, id: string): Card[] => [...game.tricks, ...(game.trick ? [game.trick] : [])].flatMap((t) => t.plays[id] ?? [])
+
 /** What happened that everyone should know: how the leader was picked and thrown hands. Trade votes are shown at the seats. */
 function Notices({ game, t, nameOf, card }: NoticeProps) {
   const lines: string[] = []
@@ -464,9 +476,10 @@ function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string |
  * to choose or discard for, an open trade to agree to or take from, or saying
  * they are ready to play.
  */
-function useTableSounds(lobby: Lobby, game: PublicGame, me: string | null, hand: Card[] | null) {
+function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: string | null, hand: Card[] | null) {
   const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; waiting: string | null } | null>(null)
-  const played = game.tricks.reduce((n, t) => n + Object.values(t.plays).flat().length, 0) + (game.trick ? Object.values(game.trick.plays).flat().length : 0)
+  // Cards are heard as the table shows them, one play at a time.
+  const played = shown.seats.reduce((n, id) => n + playedBy(shown, id).length, 0)
   const waiting = waitingKey(lobby, game, me)
   const discarded = game.discardSize ?? 0
   useEffect(() => {
@@ -478,7 +491,8 @@ function useTableSounds(lobby: Lobby, game: PublicGame, me: string | null, hand:
     const got = hand ? hand.filter((c) => !(before.hand ?? []).includes(c)).length : 0
     if (got > 0) playDeal(got)
     // Cards played, or thrown on the discard pile in a trade.
-    else if (played > before.played || discarded > before.discarded) playCard()
+    else if (played > before.played) playCard(SLIDE_MS / 1000 - 0.1)
+    else if (discarded > before.discarded) playCard()
     if (waiting && waiting !== before.waiting) playTurn()
   }, [hand, played, discarded, waiting])
 }

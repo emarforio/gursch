@@ -163,5 +163,6 @@ Där reglerna ovan lämnar något öppet spelar appen så här:
 - **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.
 - **Ett påfyllnadskort** som är lika med eller slår ribban leder sticket, och dess valör blir den nya ribban. En spelare som redan är ute ur sticket måste ändå följa regeln men kan inte vinna det.
 - **När rundan är slut** får vinnaren en krona och förloraren en ledsen min.
-- **Med ett kort var** tittar alla på sitt kort och trycker på ”Redo att spela”. Sedan visas alla kort på en gång.
+- **Med ett kort var** tittar alla på sitt kort och trycker på ”Redo att spela”. Sedan visas korten ett i taget, med början hos den som börjar.
+- **Kort som spelas samtidigt**, till exempel hela det sista sticket, visas en spelare i taget.
 - **När du inte har något val**, till exempel med ditt sista kort, spelar appen dina kort åt dig.

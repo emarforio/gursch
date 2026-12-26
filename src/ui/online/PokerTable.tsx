@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { sortCards } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
+import type { Play } from '../../domain/game/playback'
 import type { Trick } from '../../domain/game/trick'
 import { resolveRound } from '../../domain/scoring'
 import { sessionTotals } from '../../domain/session'
@@ -20,6 +22,8 @@ type Props = {
   /** The lobby, whose emotes are shown. */
   code: string
   game: PublicGame
+  /** The cards being played right now, which slide in from the player. */
+  placed: Play | null
   /** The scores so far, for each player's balance. */
   session: Session | null
   /** This player's id when seated, so they sit at the bottom. Null for someone watching. */
@@ -64,6 +68,21 @@ function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[]
   if (played.length > 0) return sortCards(played)
   const faceUp = faceUpOf(game, id)
   return faceUp === undefined ? [] : [faceUp]
+}
+
+/** Where the seats are: percent of the table from its middle. */
+const SEAT_X = 36
+const SEAT_Y = 43
+
+/**
+ * How far a card has to slide to its spot, from the player's seat, or from the
+ * hand below the table for this player's own. In percent of the table's width,
+ * which is as wide as it is high.
+ */
+function slideFrom(angle: number, spotX: number, spotY: number, own: boolean): CSSProperties {
+  const x = own ? 0 : (SEAT_X - spotX) * Math.cos(angle)
+  const y = own ? 60 : (SEAT_Y - spotY) * Math.sin(angle)
+  return { '--slide-x': `${x}cqw`, '--slide-y': `${y}cqw` } as CSSProperties
 }
 
 type Status = { kind: 'todo' | 'wait' | 'done'; label: string }
@@ -129,7 +148,7 @@ function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
  * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }: Props) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
@@ -143,7 +162,7 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
   // The cards on the table: the trick being played, or the one just finished.
   const shown = game.phase === 'over' || between ? game.lastTrick : current
   const turn = turnOf(game)
-  const seatAt = (i: number) => at(seatAngle(i, order.length), 36, 43)
+  const seatAt = (i: number) => at(seatAngle(i, order.length), SEAT_X, SEAT_Y)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
@@ -172,7 +191,7 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
 
   return (
     <>
-      <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md">
+      <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size]">
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
@@ -191,8 +210,8 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
           const name = id === me ? t.play.you : nameOf(id)
           const cards = cardsInFront(game, shown, id)
           const taken = takenOf(game, id)
-          // The outline marks the cards leading the trick, or the ones that took it.
-          const took = game.phase === 'play' && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
+          // The outline marks the cards leading the trick, or the ones that took it. It waits for cards on their way.
+          const took = game.phase === 'play' && placed?.playerId !== id && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
           return (
             <div key={id}>
@@ -215,7 +234,11 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
                   {cards.length > 0 && (
                     <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
-                        <span key={c} className={k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''}>
+                        <span
+                          key={c}
+                          className={`${k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
+                          style={slideFrom(angle, spotX, spotY, id === me)}
+                        >
                           <CardFace card={c} size={size} />
                         </span>
                       ))}
