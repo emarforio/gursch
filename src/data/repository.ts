@@ -7,6 +7,8 @@ export type Settings = {
   displayName?: string
   /** The user's picture, a data URL like a player's. */
   avatar?: string
+  /** Codes of online games the user is in but does not want listed on the online page. */
+  hiddenGames?: string[]
 }
 
 /** What the owner can change in any session, also one the server keeps the score of. */
