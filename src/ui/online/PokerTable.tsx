@@ -143,6 +143,18 @@ function overlap(size: CardSize, before: string): string {
   return wide ? '-ml-2.5' : '-ml-3.5'
 }
 
+/**
+ * More than four cards, as in a large set or open trade, lie closer together, so
+ * that the row stays clear of the seats and the other cards. The fewer players,
+ * the more room there is.
+ */
+function squeeze(size: CardSize, count: number, players: number): CSSProperties | undefined {
+  if (count <= 4) return undefined
+  const row = players === 2 ? '42cqw' : players <= 6 ? '20cqw' : '15cqw'
+  const card = size === 'sm' ? '2.25rem' : '1.625rem'
+  return { marginLeft: `min(-0.875rem, calc((${row} - ${card}) / ${count - 1} - ${card}))` }
+}
+
 const fromMiddle = ([x, y]: Point): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
 
 /** Whether the table is wider than on a phone, so that more large cards fit. */
@@ -330,13 +342,15 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                       {t.play.tookOpen(taken.length)}
                     </span>
                   )}
+                  {/* How many there are, where they lie too close together to count. */}
+                  {cards.length > 4 && !taken && <span className="tabular rounded-full bg-surface px-1.5 text-[10px] leading-4 font-bold text-text ring-1 ring-black/15">× {cards.length}</span>}
                   {cards.length > 0 && (
                     <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
                         <span
                           key={c}
                           className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
-                          style={slideFrom(place, id === me)}
+                          style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length, players) : undefined) }}
                         >
                           <CardFace card={c} size={size} />
                         </span>
@@ -381,12 +395,12 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
  */
 function Piles({ deck, discard }: { deck: number; discard: number }) {
   const t = useT()
-  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
+  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge font-bold text-felt-text ring-2 ring-card'
   const empty = 'h-8 w-6.5 rounded-md border-2 border-dashed border-felt-text/40'
   const pile = (count: number, label: string, tilt: string) => (
     <span className="flex flex-col items-center gap-0.5" role="img" aria-label={`${label}: ${t.common.cards(count)}`}>
       {count > 0 ? (
-        <span className={`${back} ${tilt} shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)]`}>{count}</span>
+        <span className={`${back} ${count > 99 ? 'text-[10px]' : 'text-xs'} ${tilt} shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)]`}>{count}</span>
       ) : (
         <span className={empty} />
       )}

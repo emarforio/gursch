@@ -40,7 +40,7 @@ describe('computeStats', () => {
   })
 
   it('counts results in multi-card finishes per player', () => {
-    expect(p('a').multiCard).toEqual({ 2: { rounds: 1, wins: 0, losses: 1 }, 3: { rounds: 0, wins: 0, losses: 0 }, 4: { rounds: 0, wins: 0, losses: 0 } })
+    expect(p('a').multiCard).toEqual({ 2: { rounds: 1, wins: 0, losses: 1 } })
     expect(p('b').multiCard[2]).toEqual({ rounds: 1, wins: 1, losses: 0 })
     expect(p('c').multiCard[2]).toEqual({ rounds: 1, wins: 0, losses: 0 })
   })
@@ -48,7 +48,7 @@ describe('computeStats', () => {
   it('counts sessions and rounds, ignoring empty sessions', () => {
     expect(stats.sessions).toBe(2)
     expect(stats.rounds).toBe(4)
-    expect(stats.finishes).toEqual({ 1: 3, 2: 1, 3: 0, 4: 0 })
+    expect(stats.finishes).toEqual({ 1: 3, 2: 1 })
     expect(stats.tieBreaks).toBe(1)
     expect(stats.commonDeal).toBe(6)
   })

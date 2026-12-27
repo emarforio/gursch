@@ -1,4 +1,4 @@
-import { maxDeal } from '../deal'
+import { DECK_SIZE, decksOf, MAX_DEAL, MAX_DECKS, maxDeal } from '../deal'
 import { validateFormula } from '../formula'
 import { roundAmount } from '../ledger'
 import { needsLastTrickLeader, resolveRound } from '../scoring'
@@ -102,7 +102,7 @@ export type Change = { lobby: Lobby; state: GameState | null; hands: Record<stri
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isInt = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
-const isCards = (v: unknown): v is Card[] => Array.isArray(v) && v.length <= 52 && v.every((c) => isInt(c, 0, 51))
+const isCards = (v: unknown): v is Card[] => Array.isArray(v) && v.length <= MAX_DEAL && v.every((c) => isInt(c, 0, DECK_SIZE * MAX_DECKS - 1))
 
 export function cleanName(v: unknown): string | null {
   if (typeof v !== 'string') return null
@@ -123,9 +123,11 @@ export function isConfig(v: unknown): v is SessionConfig {
   if (!isObject(v) || !isObject(v.dealRule)) return false
   const rule = v.dealRule
   return (
-    isInt(v.startCards, 1, 52) &&
+    // Left out by an app from before there could be several.
+    (v.decks === undefined || isInt(v.decks, 1, MAX_DECKS)) &&
+    isInt(v.startCards, 1, MAX_DEAL) &&
     (rule.mode === 'fixed' || rule.mode === 'loserScore' || rule.mode === 'difference') &&
-    (rule.fixed === undefined || isInt(rule.fixed, 1, 52)) &&
+    (rule.fixed === undefined || isInt(rule.fixed, 1, MAX_DEAL)) &&
     isInt(rule.capBelowMax, 0, 1) &&
     typeof v.formula === 'string' &&
     v.formula.length <= MAX_FORMULA &&
@@ -141,7 +143,7 @@ export function isAction(v: unknown): v is Action {
     case 'veto':
       return true
     case 'propose':
-      return isInt(v.count, 0, 52)
+      return isInt(v.count, 0, MAX_DEAL)
     case 'chooseTrade':
     case 'discard':
     case 'play':
@@ -203,6 +205,7 @@ export function newLobby(id: string, hostUid: string, host: Pick<Member, 'name' 
 /** Whether the settings that can change during a game are the same. The start cards only matter for the first deal. */
 export function sameRules(a: SessionConfig, b: SessionConfig): boolean {
   return (
+    decksOf(a) === decksOf(b) &&
     a.formula === b.formula &&
     a.dealRule.mode === b.dealRule.mode &&
     a.dealRule.fixed === b.dealRule.fixed &&
@@ -338,12 +341,12 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
         name: lobby.name ?? '',
         createdAt: ctx.now,
         shared: false,
-        config: { ...lobby.config, startCards: Math.min(lobby.config.startCards, maxDeal(seats.length)) },
+        config: { ...lobby.config, startCards: Math.min(lobby.config.startCards, maxDeal(seats.length, decksOf(lobby.config))) },
         players: seats.map((id) => ({ id, name: lobby.members[id]!.name })),
         seats,
         rounds: [],
       }
-      const next = newRound(seats, currentDeal(session), ctx.random)
+      const next = newRound(seats, currentDeal(session), ctx.random, decksOf(session.config))
       return done({ ...lobby, status: 'playing', seats, session, round: 1, game: publicView(next) }, next)
     }
 
@@ -368,7 +371,7 @@ export function applyOp(lobby: Lobby, state: GameState | null, op: LobbyOp, ctx:
       // Several players may press it at once: only the first deals.
       if (lobby.status !== 'playing' || op.round !== lobby.round || state?.phase !== 'over' || !lobby.session) return unchanged
       const session = withRules(lobby.session, lobby.config)
-      const next = newRound(session.seats, currentDeal(session), ctx.random)
+      const next = newRound(session.seats, currentDeal(session), ctx.random, decksOf(session.config))
       return done({ ...lobby, session, round: lobby.round + 1, game: publicView(next) }, next)
     }
 

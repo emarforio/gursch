@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { newId, useStore } from '../../data/store'
-import { maxDeal } from '../../domain/deal'
+import { decksOf, maxDeal } from '../../domain/deal'
 import type { Player, Session, SessionPlayer } from '../../domain/types'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
@@ -32,7 +32,7 @@ export function NewSessionPage() {
       name: name.trim(),
       createdAt: now,
       shared: false,
-      config: { ...config, startCards: Math.min(config.startCards, maxDeal(seats.length)) },
+      config: { ...config, startCards: Math.min(config.startCards, maxDeal(seats.length, decksOf(config))) },
       players: seats.map((id) => snapshot(byId.get(id)!)),
       seats,
       rounds: [],

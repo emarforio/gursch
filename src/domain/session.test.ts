@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asSavedPlayers, matchesSearch } from './session'
+import { asSavedPlayers, currentDeal, matchesSearch } from './session'
 import { computeStats } from './stats'
 import { DEFAULT_CONFIG } from './types'
 import type { Player, Round, Session } from './types'
@@ -52,5 +52,36 @@ describe('matchesSearch', () => {
     expect(matchesSearch('åsa dec', texts)).toBe(true)
     expect(matchesSearch('berlin anna', texts)).toBe(false)
     expect(matchesSearch('', texts)).toBe(true)
+  })
+})
+
+describe('changing the number of decks between rounds', () => {
+  const seats = ['a', 'b', 'c', 'd']
+  const after = (config: Partial<Session['config']>, more: Partial<Session> = {}): Session => ({
+    id: 's',
+    name: '',
+    createdAt: 1,
+    shared: false,
+    config: { ...DEFAULT_CONFIG, ...config },
+    players: seats.map((id) => ({ id, name: id })),
+    seats,
+    // Ended on a 10-offel, which takes several decks.
+    rounds: [{ id: 'r', at: 1, seats, cardsDealt: 40, finish: 10, scores: { a: 20, b: 135, c: 90, d: 100 }, winnerId: 'a', loserId: 'b', formula: '', amount: 1 }],
+    ...more,
+  })
+
+  it('caps the next deal at what the decks allow, whatever the rule', () => {
+    const rules = [{ mode: 'loserScore' }, { mode: 'difference' }, { mode: 'fixed', fixed: 60 }] as const
+    for (const rule of rules) {
+      expect(currentDeal(after({ decks: 5, dealRule: { ...rule, capBelowMax: 0 } }))).toBe(rule.mode === 'fixed' ? 60 : 65)
+      expect(currentDeal(after({ decks: 2, dealRule: { ...rule, capBelowMax: 0 } }))).toBe(26)
+      expect(currentDeal(after({ decks: 1, dealRule: { ...rule, capBelowMax: 0 } }))).toBe(13)
+      expect(currentDeal(after({ decks: 1, dealRule: { ...rule, capBelowMax: 1 } }))).toBe(12)
+    }
+  })
+
+  it('caps a deal that was set by hand too', () => {
+    expect(currentDeal(after({ decks: 5 }, { dealOverride: 50 }))).toBe(50)
+    expect(currentDeal(after({ decks: 1 }, { dealOverride: 50 }))).toBe(13)
   })
 })

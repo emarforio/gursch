@@ -17,13 +17,15 @@ export type DealRule = {
 }
 
 export type SessionConfig = {
+  /** Decks of cards mixed together, 1 to MAX_DECKS. Missing in games from before this could be chosen: one deck. */
+  decks?: number
   startCards: number
   dealRule: DealRule
   formula: string
 }
 
-/** Cards each player finished on: single, doffel, troffel, foffel. */
-export type Finish = 1 | 2 | 3 | 4
+/** Cards each player finished on: 1 single, 2 doffel, 3 troffel, 4 foffel, and with several decks 5-offel and up. */
+export type Finish = number
 
 export type Scores = Record<string, number>
 
@@ -70,6 +72,7 @@ export type Session = {
 export const DEFAULT_FORMULA = '(max_score - min_score) * 2'
 
 export const DEFAULT_CONFIG: SessionConfig = {
+  decks: 1,
   startCards: 6,
   dealRule: { mode: 'difference', capBelowMax: 1 },
   formula: DEFAULT_FORMULA,

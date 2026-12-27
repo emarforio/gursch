@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dealCap, firstDeal, maxDeal, nextDeal } from './deal'
+import { dealCap, decksOf, firstDeal, maxDeal, nextDeal } from './deal'
 import { evaluateFormula, FormulaError, validateFormula } from './formula'
 import { balances, roundAmount, settleUp } from './ledger'
 import { clockwiseDistance, isValidScore, needsLastTrickLeader, resolveRound } from './scoring'
@@ -58,30 +58,42 @@ describe('scoring', () => {
 
 describe('deal', () => {
   it('computes the largest possible deal', () => {
-    expect(maxDeal(5)).toBe(10)
-    expect(maxDeal(6)).toBe(8)
-    expect(maxDeal(2)).toBe(26)
+    expect(maxDeal(5, 1)).toBe(10)
+    expect(maxDeal(6, 1)).toBe(8)
+    expect(maxDeal(2, 1)).toBe(26)
+  })
+
+  it('allows larger deals with more decks, all the cards divided by the players', () => {
+    expect(maxDeal(10, 1)).toBe(5)
+    expect(maxDeal(10, 2)).toBe(10)
+    expect(maxDeal(5, 2)).toBe(20)
+    expect(maxDeal(2, 2)).toBe(52)
+    expect(maxDeal(2, 5)).toBe(130)
+    expect(dealCap({ mode: 'difference', capBelowMax: 1 }, 2, 2)).toBe(51)
+    expect(dealCap({ mode: 'difference', capBelowMax: 1 }, 10, 2)).toBe(9)
+    expect(nextDeal({ mode: 'loserScore', capBelowMax: 0 }, 6, 2, 2, 14)).toBe(14)
+    expect(decksOf({})).toBe(1)
   })
 
   it('uses the difference capped one below the max', () => {
     const rule = { mode: 'difference', capBelowMax: 1 } as const
-    expect(dealCap(rule, 5)).toBe(9)
-    expect(nextDeal(rule, 5, 3, 9)).toBe(6)
-    expect(nextDeal(rule, 5, 2, 14)).toBe(9)
-    expect(nextDeal(rule, 5, 7, 7)).toBe(1)
+    expect(dealCap(rule, 5, 1)).toBe(9)
+    expect(nextDeal(rule, 5, 1, 3, 9)).toBe(6)
+    expect(nextDeal(rule, 5, 1, 2, 14)).toBe(9)
+    expect(nextDeal(rule, 5, 1, 7, 7)).toBe(1)
   })
 
   it('uses the loser score', () => {
     const rule = { mode: 'loserScore', capBelowMax: 0 } as const
-    expect(nextDeal(rule, 5, 3, 9)).toBe(9)
-    expect(nextDeal(rule, 5, 3, 14)).toBe(10)
-    expect(nextDeal(rule, 6, 3, 28)).toBe(8)
+    expect(nextDeal(rule, 5, 1, 3, 9)).toBe(9)
+    expect(nextDeal(rule, 5, 1, 3, 14)).toBe(10)
+    expect(nextDeal(rule, 6, 1, 3, 28)).toBe(8)
   })
 
   it('supports a fixed deal and limits the first deal', () => {
-    expect(nextDeal({ mode: 'fixed', fixed: 5, capBelowMax: 0 }, 4, 2, 14)).toBe(5)
-    expect(firstDeal(6, 4)).toBe(6)
-    expect(firstDeal(12, 6)).toBe(8)
+    expect(nextDeal({ mode: 'fixed', fixed: 5, capBelowMax: 0 }, 4, 1, 2, 14)).toBe(5)
+    expect(firstDeal(6, 4, 1)).toBe(6)
+    expect(firstDeal(12, 6, 1)).toBe(8)
   })
 })
 

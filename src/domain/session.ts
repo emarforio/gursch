@@ -1,4 +1,4 @@
-import { firstDeal, maxDeal, nextDeal } from './deal'
+import { decksOf, firstDeal, maxDeal, nextDeal } from './deal'
 import { balances } from './ledger'
 import type { Player, Session } from './types'
 
@@ -14,15 +14,16 @@ export function matchesSearch(query: string, texts: string[]): boolean {
 /** Number of cards the deal rule suggests for the next round. */
 export function suggestedDeal(session: Session): number {
   const n = session.seats.length
+  const decks = decksOf(session.config)
   const last = session.rounds.at(-1)
-  if (!last) return firstDeal(session.config.startCards, n)
-  return nextDeal(session.config.dealRule, n, last.scores[last.winnerId]!, last.scores[last.loserId]!)
+  if (!last) return firstDeal(session.config.startCards, n, decks)
+  return nextDeal(session.config.dealRule, n, decks, last.scores[last.winnerId]!, last.scores[last.loserId]!)
 }
 
 /** The suggested deal, or the manual override when one is set. */
 export function currentDeal(session: Session): number {
   const cards = session.dealOverride ?? suggestedDeal(session)
-  return Math.min(Math.max(cards, 1), maxDeal(session.seats.length))
+  return Math.min(Math.max(cards, 1), maxDeal(session.seats.length, decksOf(session.config)))
 }
 
 /** Whether this is the user's own session. One without an owner is saved on the device only. */

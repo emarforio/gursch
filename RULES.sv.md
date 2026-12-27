@@ -4,15 +4,15 @@ Gursch (även Gurch, Gurka) är ett kort sticktagningsspel. En runda är en enda
 
 ## Grunderna
 
-- **Kortlek:** en vanlig kortlek med 52 kort, utan jokrar.
+- **Kortlek:** en vanlig kortlek med 52 kort, utan jokrar. Är ni många, eller vill ni göra korten svårare att förutse, kan ni blanda ihop flera kortlekar.
 - **Kortens värde:** bara valören räknas, färgen spelar ingen roll. 2 är lägst, sedan 3–10, knekt (11), dam (12), kung (13) och ess (14) är högst.
 - **Mål:** att avsluta rundan med ett så lågt kort som möjligt. Den som spelar det lägsta kortet i sista sticket vinner rundan, och den som spelar det högsta kortet förlorar den.
-- **Våra namn på kombinationer:** ett par är en **doffel** (i plural dofflar), ett tretal är en **troffel** (trofflar) och ett fyrtal är en **foffel** (fofflar).
+- **Våra namn på kombinationer:** ett par är en **doffel** (i plural dofflar), ett tretal är en **troffel** (trofflar) och ett fyrtal är en **foffel** (fofflar). Med flera kortlekar kan det bli fler: fem lika är en **5-offel**, sex en **6-offel** och så vidare.
 
 ## Given
 
 1. Alla får lika många kort. Första rundan är normalt 6 kort var.
-2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över.
+2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över. Med flera kortlekar räknar ni korten i alla: 2 kortlekar och 10 spelare ger också 10 kort var.
 3. Från och med andra rundan beror antalet kort på förra rundan. Det går att ställa in; de två regler vi använder är:
    - **Förlorarens poäng:** dela ut lika många kort som förra förlorarens poäng.
    - **Skillnad:** dela ut skillnaden mellan förra förlorarens och vinnarens poäng, men högst ett kort färre än den största möjliga given, så att det finns några nya kort kvar att byta till sig.
@@ -78,6 +78,7 @@ En spelare som tidigare i samma stick inte klarade ribban har förlorat det stic
 - Den som spelar ut i ett stick får börja med flera kort, så länge alla har samma valör.
 - Spelarna efter måste då spela lika många kort, och varje kort bedöms för sig: varje kort måste antingen vara lika med eller slå ribban, eller vara det lägsta kortet på handen. Du får slå det ena kortet men inte det andra, till exempel en knekt och en 4 mot två sexor.
 - **Bara en kombination höjer ribban.** Att slå en doffel med två olika kort (knekt och 4) ändrar inte vad nästa spelare måste slå. För att höja ribban måste du spela en doffel (eller troffel, foffel) med samma eller högre valör.
+- **Med flera kortlekar kan en kombination vara större än en foffel.** Det finns fyra kort av varje valör i varje kortlek, så med två kortlekar är den största kombinationen en 8-offel.
 - **En kombination får spelas på ett ensamt kort.** Då höjs både ribban och antalet kort i sticket.
 - **Alla måste ha lika många kort efter varje stick.** En spelare som spelade färre kort än sticket till slut krävde spelar igen när turen kommer tillbaka, och lägger bara så många kort som fattas. Ett sådant påfyllnadskort behöver bara slå ett av korten i kombinationen på bordet.
 
@@ -122,7 +123,7 @@ Ett stick där en doffel spelas tar två kort från alla. Om alla då blir utan 
 
 Det spelar ingen roll hur doffeln kom in i sticket. Sticket kan ha börjat med en doffel, eller med ett ensamt kort som någon senare lade en doffel på. Det är fortfarande ett stick, och om det tar alla kort är det det sista.
 
-Samma sak gäller en troffel när alla har tre kort kvar (poäng 6–42) och en foffel när alla har fyra kort kvar (poäng 8–56). Sådana avslut är ovanliga.
+Samma sak gäller en troffel när alla har tre kort kvar (poäng 6–42) och en foffel när alla har fyra kort kvar (poäng 8–56). Sådana avslut är ovanliga. Med flera kortlekar kan en runda sluta på en 5-offel eller större på samma sätt.
 
 ## Mellan rundorna
 
@@ -142,7 +143,7 @@ där `max_score` är förlorarens poäng och `min_score` är vinnarens poäng. I
 
 Appen kan dela ut och sköta spelet när alla spelar på sin egen enhet. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens enhet, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
 
-Om du är inloggad när du spelar finns spelet i din historik efteråt, oavsett vem som skapade lobbyn. Om du spelar utan konto och sedan loggar in på samma enhet följer spelen med. Värden kan ge spelet ett namn, även i efterhand, så att det blir lätt att söka fram i historiken. Bara värden kan ta bort det, och då försvinner det för alla. Värden kan ändra inställningarna för giv och pengar under spelets gång, och ändringarna gäller från nästa runda. Alla får veta vad som har ändrats, och inställningarna som gäller visas med knappen högst upp vid bordet.
+Om du är inloggad när du spelar finns spelet i din historik efteråt, oavsett vem som skapade lobbyn. Om du spelar utan konto och sedan loggar in på samma enhet följer spelen med. Värden kan ge spelet ett namn, även i efterhand, så att det blir lätt att söka fram i historiken. Bara värden kan ta bort det, och då försvinner det för alla. Värden kan ändra inställningarna för giv och pengar, till exempel antalet kortlekar, under spelets gång, och ändringarna gäller från nästa runda. Alla får veta vad som har ändrats, och inställningarna som gäller visas med knappen högst upp vid bordet.
 
 Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när den väntar på dig, till exempel när det är din tur eller när du ska välja ett byte (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
 
@@ -159,11 +160,11 @@ Där reglerna ovan lämnar något öppet spelar appen så här:
 - **Efter en runda** dröjer det några sekunder innan nästa kan delas ut, så att alla ser hur den slutade.
 - **Det uppvända kortet från given** ligger på bordet framför varje spelare bara tills det första bytet är bestämt (med två kort var, tills ett öppet byte görs eller spelet börjar). Sedan får man komma ihåg det.
 - **Efter ett öppet byte** ligger korten som varje spelare tog framför dem, märkta med hur många de tog, eller inget, tills nästa öppna byte föreslås eller spelet börjar.
-- **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort från varje spelare.
+- **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort per kortlek från varje spelare: fyra med en kortlek, åtta med två.
 - **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.
 - **Ett påfyllnadskort** som är lika med eller slår ribban leder sticket, och dess valör blir den nya ribban. En spelare som redan är ute ur sticket måste ändå följa regeln men kan inte vinna det.
 - **När rundan är slut** får vinnaren en krona och förloraren en ledsen min.
 - **Med ett kort var** tittar alla på sitt kort och trycker på ”Redo att spela”. Sedan visas korten ett i taget, med början hos den som börjar.
-- **En doffel, troffel eller foffel som tar ledningen** i ett stick firas på bordet, mer ju större den är.
+- **En doffel, troffel, foffel eller större kombination som tar ledningen** i ett stick firas på bordet, mer ju större den är.
 - **Kort som spelas samtidigt**, till exempel hela det sista sticket, visas en spelare i taget.
 - **När du inte har något val**, till exempel med ditt sista kort, spelar appen dina kort åt dig.

@@ -14,7 +14,7 @@ export function Stepper(props: { value: number; min: number; max: number; onChan
       <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={t.common.fewer}>
         −
       </button>
-      <span className="tabular w-8 text-center text-lg font-semibold" aria-live="polite">
+      <span className="tabular w-10 text-center text-lg font-semibold" aria-live="polite">
         {value}
       </span>
       <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={t.common.more}>
@@ -41,7 +41,7 @@ export function Segmented<T extends string | number>(props: {
           type="button"
           aria-pressed={o.value === props.value}
           onClick={() => props.onChange(o.value)}
-          className={`flex flex-col items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium ${props.full ? 'flex-1' : ''} ${
+          className={`flex flex-col items-center gap-1 rounded-md py-1.5 text-sm font-medium ${props.full ? 'flex-1 px-1 whitespace-nowrap' : 'px-3'} ${
             o.value === props.value ? 'bg-surface text-text shadow-sm' : 'text-muted'
           }`}
         >

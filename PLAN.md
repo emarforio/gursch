@@ -90,6 +90,7 @@ type DealRule = {
 }
 
 type SessionConfig = {
+  decks?: number          // decks mixed together, 1 to 5 (`MAX_DECKS`); missing means 1
   startCards: number      // default 6
   dealRule: DealRule      // default: difference, capBelowMax 1
   formula: string         // default "(max_score - min_score) * 2"
@@ -100,7 +101,7 @@ type Round = {
   at: number
   seats: string[]                     // player ids in clockwise order for this round
   cardsDealt: number
-  finish: 1 | 2 | 3 | 4               // cards each player finished on: single, doffel, troffel, foffel
+  finish: number                      // cards each player finished on: single, doffel, troffel, foffel, 5-offel and up
   scores: Record<string, number>      // final score per player; the sum of the cards on a multi-card finish
   lastTrickLeaderId?: string          // only set when a tie had to be resolved
   winnerId: string
@@ -163,7 +164,9 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 
 ### Next deal
 
-- `maxDeal = floor(52 / playerCount)`
+- `maxDeal = floor(52 * decks / playerCount)`. Several decks (2026-12-27) are a setting next to the deal rule, for table games and online, and can be changed for the rounds to come. The limit of 5 decks is Erik's, only to keep the settings simple. There is no other limit on the deal (Erik), so two players with 5 decks can get 130 cards each. A hand too large to overlap readably scrolls sideways (`Fan`).
+- With several decks a hand can hold more than four cards of a value. Sets larger than a foffel are called 5-offel, 6-offel and so on (Erik). The largest set, and the most cards a trick takes from each player, is four per deck (`maxSet`), so up to a 20-offel.
+- A card is a number, counting on from one deck to the next, so two cards that look the same are still told apart (`cards.ts`).
 - `loserScore` mode: previous loser's score. `difference` mode: loser's score minus winner's score.
 - Clamp to `1 .. maxDeal - capBelowMax`.
 - The result is a suggestion shown after each round. The user can change it with a stepper before the next round.
@@ -205,7 +208,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 - Players are listed in seating order, with the first one active.
 - A grid of thirteen large buttons shows `2 3 4 5 6 7 8 9 10 J Q K A` (`Kn D K E` in Swedish). Tapping one sets the active player's card and moves to the next player.
 - Tapping a player's row makes that player active again to correct a value.
-- A finish selector (single, doffel, troffel, foffel; single by default and visually quiet) handles the rare multi-card finish. It only offers sizes up to the number of cards dealt. Each option shows that many small cards. Changing the finish keeps the scores that are still in range for it and asks again only for the others.
+- A finish selector (single, doffel, troffel, foffel; single by default and visually quiet) handles the rare multi-card finish. It only offers sizes up to the number of cards dealt. With several decks a fifth option covers everything larger than a foffel, with a stepper for the number of cards. Each option shows that many small cards. Changing the finish keeps the scores that are still in range for it and asks again only for the others.
 - On a multi-card finish the card grid is replaced by an on-screen number pad built from buttons, and the user enters each player's sum followed by "Next". The system keyboard still never opens. Sums outside the valid range are rejected.
 - When all players have a value, a summary appears: winner, loser, amount owed, suggested next deal.
 - If there is a tie for lowest or highest, the summary first shows "Who led the last trick?" with one button per player.
@@ -330,7 +333,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 - A card is a number 0–51; only its value counts. Suits are shown so cards look like cards.
 - `engine.ts` is one round as a state machine with the phases `firstTrade`, `firstDiscard`, `openTrade`, `openVote`, `openTake`, `play`, `over`. `apply(state, player, action, random)` returns the next state or throws a `GameError` with a problem code. `publicView` strips the hands, the new cards (`fresh`), the deck and the secret choices. `tricks` keeps every finished trick of the round, so players can look back at what was played. `lastOpen` keeps the open trade just made (the cards dealt face up and the ones each player took), which everyone saw, until the next open trade is suggested or play starts. `awaiting` lists the players the game is waiting for in any phase. `publicView` also gives the sizes of the deck and the discard pile; the discard pile is only shuffled into a new deck when the deck runs out. A game stored by an older version is filled in by `upgrade` before an action is applied.
 - Trades are made as eagerly as possible (2026-12-01, Erik): in the first trade a player's cards go on the discard pile as soon as they pick them, and new cards are dealt in seat order from the starter to each player who has thrown once everyone before them has been dealt (`dealt` lists who has). In an open trade each player's trade is made as soon as they pick, and what they took (`open.taken`) is public at once.
-- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`, and `legalPlays` and `selectable`, which the hand uses so only cards that can be part of an allowed play can be picked.
+- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`, and `legalPlays` and `selectable`, which the hand uses so only cards that can be part of an allowed play can be picked (it goes by value, as trying every combination would hang with a large hand).
 - The next deal and the money use the same domain code as the scorekeeper (`currentDeal`, `resolveRound`, `roundAmount`).
 
 ### The table
@@ -370,7 +373,7 @@ Built on 2026-12-26, so it is easier to follow who is playing and whose turn it 
 - The table is a moment behind the game. The player's own buttons are not: they can always act at once. Only the end of the round waits, so the crown, the scores and the amount owed come after the last card.
 - Opening the page, or coming back to it, shows the game as it is. The same goes when updates have been missed.
 - With "reduce motion" on, nothing slides, but the plays still come one at a time.
-- A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table and a fanfare for a foffel. The table does not shake (Erik did not like it). Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.
+- A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table and a fanfare for a foffel or larger. The table does not shake (Erik did not like it). Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.
 
 ### Emotes
 
@@ -394,7 +397,7 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 - Once ready, a player can veto open trades (`veto`, 2026-12-01, Erik): no more can be suggested in that round (`vetoedBy`). We chose blocking suggestions over refusing each one automatically, as it ends the open trade phase at once and nobody waits on votes that cannot pass. Vetoing also counts as being ready. A trade already suggested is voted on as usual; a player who wants it gone says no.
 - The deck is shuffled, and when it runs out the discard pile is shuffled to make the new deck, with the cryptographic generator of the function's runtime (`randomInt` from `node:crypto`) driving a Fisher–Yates shuffle. Nothing is shuffled on a device.
 - The face-up card of the deal is shown on the table in front of the player until the first trade is chosen, or with two cards each until an open trade is made or play starts. After that players have to remember it. The cards each player took in an open trade are shown until the next open trade is suggested or play starts.
-- Playing more cards than the trick requires is only allowed as a set that matches or beats the bar. Since 2026-11-30 (Erik) this includes a top-up by a player still in the trick: the set raises the bar and the trick to the cards that player has then put in. A player who is out cannot raise. A trick takes at most four cards each (`MAX_TRICK_CARDS`), as a foffel is the largest finish.
+- Playing more cards than the trick requires is only allowed as a set that matches or beats the bar. Since 2026-11-30 (Erik) this includes a top-up by a player still in the trick: the set raises the bar and the trick to the cards that player has then put in. A player who is out cannot raise. A trick takes at most four cards per deck from each player (`maxSet`), as that is the largest finish.
 - Mixed cards that all match or beat the bar keep the player in the trick but neither take the lead nor raise the bar (changed 2026-11-30 after Erik's game: an 8 and a 10 on two 7s left the doffel leading).
 - A top-up that matches or beats the bar takes the lead and its value becomes the bar. A player who is out still follows the rule when topping up but cannot take the lead.
 - If the deck and discard pile run out while tied players draw for the leader, the first of them in seat order leads.

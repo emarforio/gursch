@@ -46,7 +46,7 @@ export const en = {
     /** Spoken names of the face cards, by value. */
     faceCards: { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' } as Record<number, string>,
     /** Names of the finishes, by number of cards. */
-    finishes: { 1: 'Single', 2: 'Doffel', 3: 'Troffel', 4: 'Foffel' } as Record<1 | 2 | 3 | 4, string>,
+    finishes: (n: number) => ['Single', 'Doffel', 'Troffel', 'Foffel'][n - 1] ?? `${n}-offel`,
   },
 
   nav: {
@@ -101,6 +101,7 @@ export const en = {
     change: 'Change',
     finishedOn: 'Finished on',
     finish: 'Finish',
+    finishCards: 'Cards each',
   },
 
   formula: {
@@ -115,6 +116,9 @@ export const en = {
   },
 
   config: {
+    decks: 'Decks of cards',
+    decksNote: (decks: number, cardCount: number) => (decks === 1 ? `${cards(cardCount)}.` : `${cards(cardCount)}, mixed together.`),
+    deckCount: (n: number) => (n === 1 ? '1 deck' : `${n} decks`),
     firstRound: 'Cards in the first round',
     followingRounds: 'Cards in the following rounds',
     dealRule: 'Deal rule',
@@ -448,7 +452,7 @@ export const en = {
       tooMany: 'Play fewer cards.',
       setTooLow: 'A set must match or beat the bar to raise it.',
       outCannotRaise: 'You are out of this trick, so you cannot raise it.',
-      overFoffel: 'A trick can take at most four cards from each player.',
+      overFoffel: 'A trick cannot take that many cards from each player.',
       between: 'Play a card that matches or beats the bar, or your lowest card.',
       wrongPhase: 'That cannot be done now.',
       notSeated: 'You are not playing in this game.',
@@ -601,7 +605,7 @@ export const en = {
     tieBreaks: 'Tie-breaks',
     ofRounds: (percent: string) => `${percent} of rounds`,
     multiCard: 'Multi-card finishes',
-    finishCounts: (two: number, three: number, four: number) => `${two} dofflar, ${three} trofflar, ${four} fofflar`,
+    finishCounts: (two: number, three: number, four: number, more: number) => `${two} dofflar, ${three} trofflar, ${four} fofflar${more > 0 ? `, ${more} larger` : ''}`,
     wins: 'Wins',
     losses: 'Losses',
     shareOfRounds: (percent: string, n: number) => `${percent} of ${rounds(n)}`,
@@ -619,7 +623,7 @@ export const en = {
     tiesNote: 'went their way – against',
     averageCard: 'Average card',
     finalCards: 'Final cards',
-    multiResults: 'Dofflar, trofflar and fofflar',
+    multiResults: 'Finishes on several cards',
     perSession: 'Session by session',
     session: 'Session',
     headToHead: 'Head to head',

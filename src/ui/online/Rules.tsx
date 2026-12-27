@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { dealCap, maxDeal } from '../../domain/deal'
+import { dealCap, decksOf, maxDeal } from '../../domain/deal'
 import type { Lobby } from '../../domain/game/lobby'
 import type { SessionConfig } from '../../domain/types'
 import type { Dictionary } from '../../i18n'
@@ -14,12 +14,14 @@ type Row = { label: string; value: string }
 /** The settings for the rounds after the first as text. Two settings that read the same play the same. */
 function describe(t: Dictionary, config: SessionConfig, players: number): Row[] {
   const rule = config.dealRule
-  const top = maxDeal(players)
+  const decks = decksOf(config)
+  const top = maxDeal(players, decks)
   const deal =
     rule.mode === 'fixed'
       ? `${t.config.fixedNote} ${t.play.cardCount(Math.min(rule.fixed ?? config.startCards, top))}.`
-      : `${rule.mode === 'difference' ? t.config.differenceNote : t.config.loserScoreNote} ${t.config.atMost(dealCap(rule, players), players)}`
+      : `${rule.mode === 'difference' ? t.config.differenceNote : t.config.loserScoreNote} ${t.config.atMost(dealCap(rule, players, decks), players)}`
   return [
+    { label: t.config.decks, value: String(decks) },
     { label: t.config.followingRounds, value: deal },
     { label: t.config.moneyFormula, value: config.formula },
   ]
@@ -48,7 +50,7 @@ function Rows({ rows }: { rows: Row[] }) {
 export function RulesSummary({ config, players }: { config: SessionConfig; players: number }) {
   const t = useT()
   const count = Math.max(players, 2)
-  const first = { label: t.config.firstRound, value: String(Math.min(config.startCards, maxDeal(count))) }
+  const first = { label: t.config.firstRound, value: String(Math.min(config.startCards, maxDeal(count, decksOf(config)))) }
   return <Rows rows={[first, ...describe(t, config, count)]} />
 }
 

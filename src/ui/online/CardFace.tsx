@@ -95,18 +95,20 @@ export function CardTag({ card }: { card: Card }) {
 }
 
 /**
- * A row of cards that always fits its width: when there is not room for all of
- * them side by side they overlap, with each value still showing in its corner.
+ * A row of cards. When there is not room for all of them side by side they
+ * overlap, with each value still showing in its corner. A hand too large for
+ * that scrolls sideways.
  */
 export function Fan({ width, children }: { width: string; children: ReactElement[] }) {
   const count = children.length
   return (
-    <div className="flex justify-center">
+    // The padding keeps a lifted card and its outline inside the part that scrolls.
+    <div className="-mx-1 -mt-3 flex justify-center-safe overflow-x-auto px-1 pt-3.5 pb-1 [scrollbar-width:thin]">
       {children.map((child, i) => (
         <div
           key={child.key ?? i}
           className="shrink-0"
-          style={i < count - 1 ? { width: `min(calc(${width} + 0.375rem), calc((100% - ${width}) / ${Math.max(count - 1, 1)}))` } : undefined}
+          style={i < count - 1 ? { width: `max(1.375rem, min(calc(${width} + 0.375rem), calc((100% - ${width}) / ${Math.max(count - 1, 1)})))` } : undefined}
         >
           {child}
         </div>

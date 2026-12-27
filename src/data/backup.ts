@@ -1,3 +1,4 @@
+import { MAX_DECKS, maxSet } from '../domain/deal'
 import { DEFAULT_CONFIG } from '../domain/types'
 import { detached } from '../domain/session'
 import type { DealRule, Player, Round, Session, SessionConfig, SessionPlayer } from '../domain/types'
@@ -61,12 +62,13 @@ function configOf(v: unknown): SessionConfig {
   check(rule.mode === 'fixed' || rule.mode === 'loserScore' || rule.mode === 'difference')
   check(isNumber(rule.capBelowMax) && (rule.fixed === undefined || isNumber(rule.fixed)))
   const dealRule: DealRule = { mode: rule.mode, capBelowMax: rule.capBelowMax, ...(rule.fixed === undefined ? {} : { fixed: rule.fixed }) }
-  return { startCards: v.startCards, dealRule, formula: v.formula }
+  check(v.decks === undefined || (isNumber(v.decks) && Number.isInteger(v.decks) && v.decks >= 1 && v.decks <= MAX_DECKS))
+  return { ...(v.decks === undefined ? {} : { decks: v.decks }), startCards: v.startCards, dealRule, formula: v.formula }
 }
 
 function roundOf(v: unknown): Round {
   check(isObject(v) && isText(v.id) && v.id !== '' && isNumber(v.at) && isNumber(v.cardsDealt) && isNumber(v.amount) && isText(v.formula))
-  check(v.finish === 1 || v.finish === 2 || v.finish === 3 || v.finish === 4)
+  check(isNumber(v.finish) && Number.isInteger(v.finish) && v.finish >= 1 && v.finish <= maxSet(MAX_DECKS))
   check(isIds(v.seats) && v.seats.length >= 2 && isObject(v.scores))
   const scores: Record<string, number> = {}
   for (const id of v.seats) {

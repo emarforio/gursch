@@ -3,7 +3,7 @@ import { isWeakHand, sortCards, valueOf } from './cards'
 import type { Card } from './cards'
 import { apply, maxOpenTrade, newRound } from './engine'
 import type { Action, GameState } from './engine'
-import { cardsToPlay, checkPlay, legalPlays } from './trick'
+import { cardsToPlay, checkPlay, legalPlays, selectable } from './trick'
 
 function seeded(seed: number): () => number {
   let x = seed
@@ -56,6 +56,12 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       // The lowest cards are always allowed, so a player can never be stuck.
       if (legal.length === 0) throw new Error(`${id} has no legal play`)
       // Every play found is also one the hand can select, so the UI never hides a legal card.
+      // Listing every combination takes too long for the hands and sets of several decks, so there it is what the hand lets a player pick.
+      if ((s.decks ?? 1) > 1) {
+        const play = pick(legal, random)
+        if (!play.every((c, i) => selectable(trick, id, hand, play.slice(0, i)).has(c))) throw new Error('selectable missed a play')
+        return { type: 'play', cards: play }
+      }
       const listed = legalPlays(trick, id, hand).map((p) => [...p].sort((a, b) => a - b).join())
       for (const p of legal) if (!listed.includes([...p].sort((a, b) => a - b).join())) throw new Error('legalPlays missed a play')
       return { type: 'play', cards: pick(legal, random) }
@@ -65,10 +71,10 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
   }
 }
 
-function playRound(players: number, cards: number, seed: number): GameState {
+function playRound(players: number, cards: number, seed: number, decks = 1): GameState {
   const random = seeded(seed)
   const seats = Array.from({ length: players }, (_, i) => `p${i}`)
-  let s = newRound(seats, cards, random)
+  let s = newRound(seats, cards, random, decks)
   for (let steps = 0; s.phase !== 'over'; steps++) {
     if (steps >= 5000) throw new Error('the round does not end')
     const moves = seats.map((id) => [id, randomAction(s, id, random)] as const).filter(([, a]) => a !== null)
@@ -84,7 +90,7 @@ function playRound(players: number, cards: number, seed: number): GameState {
     const offered = s.phase === 'openTake' ? seats.filter((p) => !s.discarding[p]).flatMap((p) => s.open!.offered[p]!) : []
     const all = [...held, ...s.deck, ...s.discard, ...played, ...inTrick, ...offered]
     // Plain checks inside the loop: expect() on every step makes this test several times slower.
-    if (new Set(all).size !== 52 || all.length !== 52) throw new Error(`cards lost or duplicated in ${s.phase}`)
+    if (new Set(all).size !== 52 * decks || all.length !== 52 * decks) throw new Error(`cards lost or duplicated in ${s.phase}`)
     if (JSON.stringify(s.tricks.at(-1) ?? null) !== JSON.stringify(s.lastTrick)) throw new Error('lastTrick is not the last of tricks')
     // During a trade the hands differ while some players have traded and others have not.
     const trading = s.phase === 'firstDiscard' || s.phase === 'openTake'
@@ -102,6 +108,20 @@ function playRound(players: number, cards: number, seed: number): GameState {
 }
 
 describe('random rounds', () => {
+  it('work with several decks mixed together', () => {
+    let largest = 0
+    for (const [players, cards, decks] of [[2, 6, 5], [2, 26, 5], [4, 26, 2], [7, 14, 2], [10, 6, 2], [10, 10, 2], [10, 26, 5], [3, 52, 3], [2, 130, 5]] as const) {
+      for (let seed = 1; seed <= (cards > 26 ? 1 : 6); seed++) {
+        const s = playRound(players, cards, seed * 31, decks)
+        expect(Object.keys(s.result!.scores)).toHaveLength(players)
+        expect(s.tricks.at(-1)!.required).toBe(s.result!.finish)
+        largest = Math.max(largest, ...s.tricks.map((t) => t.required))
+      }
+    }
+    // Sets larger than a foffel are played too.
+    expect(largest).toBeGreaterThan(4)
+  }, 60_000)
+
   it('always finish with a score for everyone', () => {
     let runs = 0
     for (let players = 2; players <= 7; players++) {

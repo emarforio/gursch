@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DECK, isWeakHand, shuffle, sortCards, valueOf } from './cards'
+import { deckOf, isWeakHand, shuffle, sortCards, suitOf, valueOf } from './cards'
 import type { Card } from './cards'
 import { apply, awaiting, fromSeat, GameError, maxOpenTrade, newRound, publicView } from './engine'
 import type { Action, GameState } from './engine'
 import { applyPlay, checkPlay, legalPlays, selectable, startTrick } from './trick'
 import type { Trick } from './trick'
 
-/** A card of the given value; `n` picks the suit so several cards of one value can be made. */
+const DECK = deckOf(1)
+
+/** A card of the given value; `n` picks the suit so several cards of one value can be made. From 4 it is from the next deck. */
 const c = (value: number, n = 0): Card => n * 13 + value - 2
 
 /** A seeded random number generator, so shuffles are repeatable. */
@@ -38,6 +40,13 @@ describe('cards', () => {
     expect(DECK.filter((x) => valueOf(x) === 14)).toHaveLength(4)
   })
 
+  it('has every value and suit once per deck when several are mixed, each its own card', () => {
+    const three = deckOf(3)
+    expect(new Set(three).size).toBe(156)
+    expect(three.filter((x) => valueOf(x) === 14 && suitOf(x) === 1)).toHaveLength(3)
+    expect(Math.max(...three.map(suitOf))).toBe(3)
+  })
+
   it('shuffles without losing cards', () => {
     expect(shuffle(DECK, seeded(1)).sort((a, b) => a - b)).toEqual([...DECK])
   })
@@ -49,6 +58,74 @@ describe('cards', () => {
 
   it('sorts by value', () => {
     expect(sortCards([c(14), c(3, 2), c(3), c(9)]).map(valueOf)).toEqual([3, 3, 9, 14])
+  })
+})
+
+describe('selectable', () => {
+  it('finds the same cards as trying every combination', () => {
+    const random = seeded(11)
+    const deck = deckOf(2)
+    for (let n = 0; n < 300; n++) {
+      const dealt = shuffle(deck, random)
+      const first = dealt[0]!
+      const set = deck.filter((x) => valueOf(x) === valueOf(first)).slice(0, 1 + (n % 6))
+      // Few values, so that large sets are common.
+      const hand = dealt.filter((x) => !set.includes(x) && valueOf(x) % 3 === 0).slice(0, 9)
+      const t = applyPlay(startTrick(seats, 'A', 2), seats, 'A', set)
+      const plays = legalPlays(t, 'B', hand)
+      const some = plays[Math.floor(random() * plays.length)]!
+      for (const picked of [[], some.slice(0, 1), some.slice(0, 2), some.slice(0, 4)]) {
+        const expected = new Set(plays.filter((p) => picked.every((x) => p.includes(x))).flat().filter((x) => !picked.includes(x)))
+        expect(selectable(t, 'B', hand, picked)).toEqual(expected)
+      }
+    }
+  })
+
+  it('is quick with the largest hand there can be', () => {
+    const hand = shuffle(deckOf(5), seeded(5)).slice(0, 130)
+    const twos = Array.from({ length: 20 }, (_, n) => c(2, n))
+    const t = applyPlay(startTrick(seats, 'A', 5), seats, 'A', twos)
+    const start = Date.now()
+    expect(selectable(t, 'B', hand, []).size).toBe(130)
+    expect(Date.now() - start).toBeLessThan(200)
+  })
+})
+
+describe('several decks', () => {
+  it('allow sets of up to four cards per deck', () => {
+    const sevens = Array.from({ length: 12 }, (_, n) => c(7, n))
+    const one = startTrick(seats, 'A')
+    expect(checkPlay(one, 'A', sevens, sevens.slice(0, 4))).toBeNull()
+    expect(checkPlay(one, 'A', sevens, sevens.slice(0, 5))).toBe('overFoffel')
+    const two = startTrick(seats, 'A', 2)
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 5))).toBeNull()
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 8))).toBeNull()
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 9))).toBe('overFoffel')
+  })
+
+  it('raise with a 5-offel, which everyone then has to follow with five cards', () => {
+    const nines = [0, 1, 2, 3, 4].map((n) => c(9, n))
+    const hands = { A: [c(8), c(2), c(3), c(4), c(5)], B: nines, C: [c(9, 5), c(9, 6), c(10), c(11), c(12)] }
+    const t = playAll(hands, [['A', [c(8)]], ['B', nines]], startTrick(seats, 'A', 2))
+    expect(t).toMatchObject({ required: 5, bar: 9, holderId: 'B', turnId: 'C' })
+    expect(checkPlay(t, 'C', hands.C, hands.C.slice(0, 4))).toBe('tooFew')
+    expect(checkPlay(t, 'C', hands.C, hands.C)).toBeNull()
+  })
+
+  it('end the round on a 5-offel when it uses up everyone\'s cards', () => {
+    const sixes = [0, 1, 2, 3, 4].map((n) => c(6, n))
+    let s = newRound(['A', 'B'], 5, seeded(3), 2)
+    s = { ...s, phase: 'openTrade', leaderId: 'A', hands: { A: sixes, B: [c(2), c(3), c(4), c(5), c(14)] } }
+    s = apply(s, 'A', { type: 'ready' }, seeded(1))
+    s = apply(s, 'B', { type: 'ready' }, seeded(1))
+    s = apply(s, 'A', { type: 'play', cards: sixes }, seeded(1))
+    expect(s.result).toEqual({ scores: { A: 30, B: 28 }, finish: 5, lastTrickLeaderId: 'A' })
+  })
+
+  it('let two cards that look the same be played as a doffel', () => {
+    const twins = [c(7), c(7, 4)]
+    expect(suitOf(twins[0]!)).toBe(suitOf(twins[1]!))
+    expect(checkPlay(startTrick(seats, 'A'), 'A', [...twins, c(9)], twins)).toBeNull()
   })
 })
 

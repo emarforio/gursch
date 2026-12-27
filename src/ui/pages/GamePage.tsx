@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
 import { newId, useStore } from '../../data/store'
-import { dealHint, maxDeal } from '../../domain/deal'
+import { dealHint, decksOf, maxDeal } from '../../domain/deal'
 import { currentDeal, suggestedDeal } from '../../domain/session'
 import type { Round, Session } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -24,6 +24,7 @@ export function GamePage({ session }: { session: Session }) {
   const seats = session.seats
   const cards = currentDeal(session)
   const suggested = suggestedDeal(session)
+  const decks = decksOf(session.config)
   const hint = dealHint(cards)
   // The session as it was before the round just saved here, so that round can be undone.
   const [beforeSave, setBeforeSave] = useState<Session | null>(null)
@@ -74,10 +75,11 @@ export function GamePage({ session }: { session: Session }) {
           <h1 className="text-xl font-bold">{t.game.round(session.rounds.length + 1)}</h1>
           <p className="text-sm text-muted">
             {t.game.deal(cards)}
+            {decks > 1 && ` · ${t.config.deckCount(decks)}`}
             {cards !== suggested && ` ${t.game.ruleSays(suggested)}`}
           </p>
         </div>
-        <Stepper label={t.game.cardsToDeal} value={cards} min={1} max={maxDeal(seats.length)} onChange={setDeal} />
+        <Stepper label={t.game.cardsToDeal} value={cards} min={1} max={maxDeal(seats.length, decks)} onChange={setDeal} />
       </div>
       {hint && <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-sm">{t.game.hints[hint]}</p>}
 
@@ -88,6 +90,7 @@ export function GamePage({ session }: { session: Session }) {
           person={person}
           formula={session.config.formula}
           cards={cards}
+          decks={decks}
           onSave={save}
         />
       </div>
