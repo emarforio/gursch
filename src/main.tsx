@@ -5,7 +5,7 @@ import { App } from './App'
 import './index.css'
 import { keepUpToDate } from './pwa'
 
-keepUpToDate()
+void keepUpToDate()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
