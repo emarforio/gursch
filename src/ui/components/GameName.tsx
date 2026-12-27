@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MAX_GAME_NAME } from '../../domain/session'
 import { useT } from '../../i18n'
 import { Button } from './Button'
+import { LengthHint } from './LengthHint'
 
 type FieldProps = { id: string; value: string; onChange: (name: string) => void; className?: string }
 
@@ -22,6 +23,7 @@ export function GameNameField({ id, value, onChange, className = '' }: FieldProp
         autoComplete="off"
         className="mt-2 block h-11 w-full max-w-md rounded-lg bg-surface px-3 outline-none ring-1 ring-line focus:ring-2 focus:ring-accent"
       />
+      <LengthHint value={value} max={MAX_GAME_NAME} />
     </div>
   )
 }

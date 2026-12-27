@@ -76,7 +76,7 @@ No two-way sync engine is built. One repository is active at a time.
 ```ts
 type Player = {
   id: string
-  name: string            // short name, max 12 characters; names need not be unique, players are identified by id
+  name: string            // max 24 characters (`MAX_NAME`); names need not be unique, players are identified by id
   avatar?: string         // data URL
   guest: boolean          // temporary player: kept for history and stats, hidden from the regular list
   createdAt: number
@@ -223,6 +223,7 @@ Erik wants the app not to look AI-generated. Specifically:
 - Also avoid the related defaults: purple or blue gradients, glowing shadows, emoji as icons, pill badges on everything, and cards nested inside cards.
 - Icons: hand-drawn line icons in `src/ui/components/Icon.tsx` (24-unit grid, 2px stroke, `currentColor`), no icon library. Use them to tell choices apart at a glance and on main buttons, next to the label rather than instead of it.
 - The header has the logo (`public/favicon.svg`, the two cards without the green background) next to the name, and an icon with each page's label. Between 640 and 768 px wide the header leaves the icons out, as they do not fit. The home page is called "Keep score" there, to tell it apart from "Online"; not "Offline", as table games are also saved to the account and can be shared live.
+- A player's name can be 24 characters (12 before 2026-12-27; Erik wants room for funny names, such as "Quiztopher Columbus"). Names are not cut off at a table or in the scores: a long one goes over two lines. Text fields with a limit count down the last 5 characters and say when the limit is reached (`LengthHint.tsx`). The server checks the limit too, so raising it means deploying the function.
 - Wording stays device-neutral: the app is used on computers as well as phones, so say "device" or "the app", not "phone".
 - Keep it simple and plain: a mostly neutral palette with one accent colour, generous tap targets, and the score table as the visual centre. No theme or decoration beyond that.
 - Support light and dark mode, following the system setting by default. Settings has a choice of Automatic, Light and Dark, saved per device under `gursch.v1.theme` and applied as `data-theme` on `<html>` (`src/ui/theme.ts`, with a small inline script in `index.html` so a chosen theme does not flash).

@@ -8,6 +8,7 @@ import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
 import { GameNameField } from '../components/GameName'
 import { Icon } from '../components/Icon'
+import { LengthHint } from '../components/LengthHint'
 import { SignInButton } from '../components/SignInButton'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { EmojiPicker } from '../online/EmojiPicker'
@@ -197,6 +198,7 @@ export function OnlinePage() {
               autoComplete="nickname"
               className={`${field} mt-2 block w-full max-w-xs`}
             />
+            <LengthHint value={name} max={MAX_NAME} />
 
             <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
             <EmojiPicker value={emoji} onChange={setEmoji} />

@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { newMe } from '../me'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
+import { LengthHint } from './LengthHint'
 
 export { MAX_NAME }
 const MAX_PLAYERS = 10
@@ -79,7 +80,7 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
               <li key={id} className="flex items-center gap-3 px-3 py-2">
                 <span className="tabular w-4 text-sm text-muted">{i + 1}</span>
                 <Avatar name={p.name} avatar={p.avatar} size={32} />
-                <span className="min-w-0 flex-1 truncate font-medium">
+                <span className="min-w-0 flex-1 font-medium break-words">
                   {p.name}
                   {id === me?.id && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
                   {p.guest && <span className="ml-2 text-sm font-normal text-muted">{t.seating.guestTag}</span>}
@@ -129,6 +130,7 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
               {t.seating.addMe}
             </Button>
           </div>
+          <LengthHint value={myName} max={MAX_NAME} />
           <p className="mt-1 text-sm text-muted">{t.seating.myNameNote}</p>
         </form>
       )}
@@ -178,6 +180,7 @@ export function SeatingEditor({ seats, onChange, extra = [] }: Props) {
           {t.seating.save}
         </Button>
       </div>
+      <LengthHint value={name} max={MAX_NAME} />
       <p className="mt-1 text-sm text-muted">{t.seating.help}</p>
     </div>
   )

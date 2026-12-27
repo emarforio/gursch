@@ -22,7 +22,7 @@ export function ScoreTable({ session, person, onPickRound }: Props) {
               <span className="sr-only">{t.table.round}</span>
             </th>
             {ids.map((id) => (
-              <th key={id} scope="col" className="max-w-20 truncate px-2 py-2 font-semibold text-text">
+              <th key={id} scope="col" className="max-w-28 px-2 py-2 align-bottom leading-tight font-semibold break-words text-text">
                 {person(id).name}
               </th>
             ))}

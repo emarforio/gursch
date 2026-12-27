@@ -7,6 +7,7 @@ import type { Player } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
+import { LengthHint } from './LengthHint'
 
 /**
  * The user's display name and picture. They are only ever what is entered
@@ -97,6 +98,7 @@ export function Profile({ uid }: { uid: string }) {
             {t.account.saveName}
           </Button>
         </div>
+        <LengthHint value={draft} max={MAX_NAME} />
         <p className="mt-1 text-sm text-muted">{t.account.displayNameNote}</p>
       </form>
       <p className="mt-3 text-sm text-muted">{t.account.privacyNote}</p>

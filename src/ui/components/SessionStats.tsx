@@ -84,14 +84,14 @@ export function Standings({ session, person }: Props) {
             return (
               <tr key={id} className="border-t border-line">
                 <td className="py-1.5 pl-3 text-muted tabular">{place(id)}</td>
-                <th scope="row" className="max-w-0 px-2 py-1.5 text-left font-semibold">
+                <th scope="row" className="w-full max-w-0 px-2 py-1.5 text-left font-semibold">
                   <span className="flex min-w-0 items-center gap-2">
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seriesColor(order.indexOf(id)) }} />
                     {/* On a narrow screen the name needs the room more. */}
                     <span className="hidden sm:block">
                       <Avatar name={p.name} avatar={p.avatar} size={26} />
                     </span>
-                    <span className="truncate">{p.name}</span>
+                    <span className={`min-w-0 leading-tight break-words ${p.name.length > 12 ? 'text-sm' : ''}`}>{p.name}</span>
                   </span>
                 </th>
                 <td className={num}>{x.wins}</td>

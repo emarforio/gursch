@@ -40,6 +40,9 @@ function niceTicks(min: number, max: number, target = 4): number[] {
   return ticks
 }
 
+/** A name that fits beside its line. The legend below the chart has all of it. */
+const shorten = (name: string) => (name.length > 12 ? `${name.slice(0, 11).trimEnd()}…` : name)
+
 export type Series = { id: string; name: string; color: string; values: number[] }
 
 /**
@@ -135,7 +138,7 @@ export function LineChart({ series, fill = false }: { series: Series[]; fill?: b
             {direct &&
               labels.map(({ s, y: ly }) => (
                 <text key={s.id} x={m.l + iw + 8 * k} y={ly + 4 * k} fontSize={12 * k} fill="var(--text)">
-                  {s.name}
+                  {shorten(s.name)}
                 </text>
               ))}
           </svg>

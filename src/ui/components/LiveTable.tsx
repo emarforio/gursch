@@ -77,9 +77,9 @@ export function LiveTable({ session, person, wide, emotes }: Props) {
                 </span>
               )}
               <Avatar name={p.name} avatar={p.avatar} size={wide ? 44 : 28} />
-              {/* Never cut off: names are at most 12 characters, so the seat grows to fit instead.
+              {/* Never cut off: a long name goes over two lines instead.
                   Truncating clipped short names such as "Erik" in some browsers. */}
-              <span className={`font-semibold whitespace-nowrap ${wide ? 'mt-0.5 text-base' : 'text-sm'}`}>{p.name}</span>
+              <span className={`font-semibold text-balance wrap-anywhere ${wide ? 'mt-0.5 max-w-36 text-base leading-tight' : p.name.length > 12 ? 'max-w-22 text-xs leading-3.5 tracking-tight' : 'text-sm whitespace-nowrap'}`}>{p.name}</span>
               <span className={`tabular leading-tight font-bold ${wide ? 'text-xl' : 'text-xs'} ${balance > 0 ? 'text-good' : balance < 0 ? 'text-bad' : 'text-muted'}`}>
                 {fmtSigned(balance)}
               </span>

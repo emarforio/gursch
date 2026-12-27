@@ -289,7 +289,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   return (
     <>
       {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
-      <div ref={box} className={`relative isolate mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size]`}>
+      <div ref={box} className={`relative isolate mx-auto mt-5 aspect-square w-full max-w-md [container-type:inline-size]`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
@@ -356,7 +356,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                 result={outcome?.winnerId === id ? 'won' : outcome?.loserId === id ? 'lost' : null}
                 style={seatStyle(place)}
                 right={place.side === 'right'}
-                small={!roomy && place.side !== null}
+                small={players > 8 || (!roomy && place.side !== null)}
                 // The same width for everyone but the longest names, where there is room for it.
                 minWidth={LAYOUTS[players] ? (roomy ? '6rem' : '5rem') : undefined}
                 onOpen={open}
@@ -487,8 +487,16 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, rig
           {emoji}
         </span>
       )}
-      {/* Never cut off: names are at most 12 characters, so the seat grows to fit instead. */}
-      <span className={`font-semibold whitespace-nowrap ${small && name.length > 9 ? 'text-xs leading-5 tracking-tight' : 'text-sm'}`}>{name}</span>
+      {/* Never cut off: the seat grows to fit a name of up to 12 characters, and a longer one goes over two lines. */}
+      <span
+        className={`font-semibold ${
+          name.length > 12
+            ? `text-xs leading-3.5 tracking-tight text-balance wrap-anywhere ${small ? 'max-w-22' : 'max-w-28'}`
+            : `whitespace-nowrap ${small && name.length > 9 ? 'text-xs leading-5 tracking-tight' : 'text-sm'}`
+        }`}
+      >
+        {name}
+      </span>
       <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${turn ? '' : 'text-muted'}`}>
         {score !== undefined ? score : t.play.cardCount(game.handSizes[id] ?? 0)}
         {out && ` · ${t.play.out}`}

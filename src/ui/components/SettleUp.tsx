@@ -10,8 +10,8 @@ export function SettleUp({ session, person }: { session: Session; person: (id: s
   return (
     <ul className="divide-y divide-line rounded-xl bg-surface">
       {transfers.map((x) => (
-        <li key={x.from + x.to} className="flex items-center justify-between px-3 py-2.5">
-          <span>
+        <li key={x.from + x.to} className="flex items-center justify-between gap-3 px-3 py-2.5">
+          <span className="min-w-0 break-words">
             <span className="font-medium">{person(x.from).name}</span>
             <span className="text-muted"> {t.settle.pays} </span>
             <span className="font-medium">{person(x.to).name}</span>
