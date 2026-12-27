@@ -91,7 +91,7 @@ describe('backup', () => {
     expect(parse(strangerWon)).toBe('damaged')
 
     const badFinish = exported()
-    badFinish.sessions[0].rounds[0].finish = 5
+    badFinish.sessions[0].rounds[0].finish = 21
     expect(parse(badFinish)).toBe('damaged')
 
     const badAvatar = exported()

@@ -49,7 +49,7 @@ export function ScoreTable({ session, person, onPickRound }: Props) {
                 ) : (
                   n
                 )}
-                {r.finish > 1 && <span className="ml-1 text-xs">{t.common.finishes[r.finish]}</span>}
+                {r.finish > 1 && <span className="ml-1 text-xs">{t.common.finishes(r.finish)}</span>}
               </th>
               {ids.map((id) => {
                 const s = r.scores[id]

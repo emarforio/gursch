@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { maxSet } from '../../domain/deal'
 import { FormulaError } from '../../domain/formula'
 import { roundAmount } from '../../domain/ledger'
 import { isValidScore, needsLastTrickLeader, resolveRound, scoreRange } from '../../domain/scoring'
@@ -7,11 +8,13 @@ import { useT } from '../../i18n'
 import { fmtMoney, formulaProblem } from '../format'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
-import { Segmented } from './Controls'
+import { Segmented, Stepper } from './Controls'
 import { Icon } from './Icon'
 
 const NUMBER_CARDS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 const FACE_CARDS = [11, 12, 13, 14]
+/** The first finish larger than a foffel. */
+const LARGER = 5
 
 export type RoundResult = {
   finish: Finish
@@ -28,13 +31,15 @@ type Props = {
   formula: string
   /** Cards dealt this round, which limits the possible finishes. */
   cards: number
+  /** Decks mixed together. With more than one there are finishes larger than a foffel. */
+  decks: number
   initial?: { finish: Finish; scores: Scores; lastTrickLeaderId?: string }
   saveLabel?: string
   onSave: (result: RoundResult) => void
 }
 
 /** Tap-to-enter scores for one round. Give it a new key to start over. */
-export function RoundEntry({ seats, person, formula, cards, initial, saveLabel, onSave }: Props) {
+export function RoundEntry({ seats, person, formula, cards, decks, initial, saveLabel, onSave }: Props) {
   const t = useT()
   const [finish, setFinish] = useState<Finish>(initial?.finish ?? 1)
   const [scores, setScores] = useState<Scores>(initial?.scores ?? {})
@@ -102,7 +107,9 @@ export function RoundEntry({ seats, person, formula, cards, initial, saveLabel, 
     })
   }
 
-  const finishOptions = ([1, 2, 3, 4] as Finish[]).filter((f) => f <= cards || f === finish)
+  const largest = Math.max(Math.min(cards, maxSet(decks)), initial?.finish ?? 1)
+  // Everything larger than a foffel shares the last option, and is then set to the card.
+  const finishOptions = [1, 2, 3, 4, LARGER].filter((f) => f <= largest)
   const range = scoreRange(finish)
   const draftValue = Number(draft)
   const draftOk = draft !== '' && isValidScore(draftValue, finish)
@@ -182,7 +189,7 @@ export function RoundEntry({ seats, person, formula, cards, initial, saveLabel, 
               </p>
               <div className="grid grid-cols-5 gap-2">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => (
-                  <button key={d} onClick={() => setDraft((draft + d).replace(/^0+/, '').slice(0, 2))} className={key}>
+                  <button key={d} onClick={() => setDraft((draft + d).replace(/^0+/, '').slice(0, String(range.max).length))} className={key}>
                     {d}
                   </button>
                 ))}
@@ -243,10 +250,16 @@ export function RoundEntry({ seats, person, formula, cards, initial, saveLabel, 
           <Segmented
             full
             label={t.entry.finish}
-            value={finish}
-            onChange={changeFinish}
-            options={finishOptions.map((f) => ({ value: f, label: t.common.finishes[f], icon: <CardsIcon count={f} /> }))}
+            value={Math.min(finish, LARGER)}
+            onChange={(f) => changeFinish(f)}
+            options={finishOptions.map((f) => ({ value: f, label: f < LARGER ? t.common.finishes(f) : finish >= LARGER ? t.common.finishes(finish) : `${LARGER}+`, icon: <CardsIcon count={f} /> }))}
           />
+          {finish >= LARGER && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span>{t.entry.finishCards}</span>
+              <Stepper label={t.entry.finishCards} value={finish} min={LARGER} max={largest} onChange={changeFinish} />
+            </div>
+          )}
         </div>
       )}
     </div>

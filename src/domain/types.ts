@@ -24,8 +24,8 @@ export type SessionConfig = {
   formula: string
 }
 
-/** Cards each player finished on: single, doffel, troffel, foffel. */
-export type Finish = 1 | 2 | 3 | 4
+/** Cards each player finished on: 1 single, 2 doffel, 3 troffel, 4 foffel, and with several decks 5-offel and up. */
+export type Finish = number
 
 export type Scores = Record<string, number>
 

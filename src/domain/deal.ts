@@ -13,6 +13,9 @@ export function maxDeal(playerCount: number, decks: number): number {
   return Math.floor((DECK_SIZE * decks) / playerCount)
 }
 
+/** The most cards of one value in this many decks. That is the largest set, and the most cards a trick takes from each player. */
+export const maxSet = (decks: number): number => 4 * decks
+
 /** The largest deal there can ever be: two players with the most decks. */
 export const MAX_DEAL = maxDeal(2, MAX_DECKS)
 

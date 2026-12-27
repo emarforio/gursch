@@ -35,8 +35,8 @@ export type PlayerStats = {
   cards: Record<number, number>
   /** Results per session, oldest first. Only sessions the player took part in. */
   perSession: SessionResult[]
-  /** Results in doffel (2), troffel (3) and foffel (4) finishes. */
-  multiCard: Record<2 | 3 | 4, MultiCardResult>
+  /** Results in doffel (2), troffel (3), foffel (4) and larger finishes, by number of cards. Only the ones that occurred. */
+  multiCard: Record<number, MultiCardResult>
 }
 
 /** Money and rounds between two players: how often and how much `loser` paid `winner`. */
@@ -56,6 +56,7 @@ export type Stats = {
   averageDiff: number | null
   averageCards: number | null
   commonDeal: number | null
+  /** How many rounds ended on each number of cards. Only the ones that occurred. */
   finishes: Record<Finish, number>
   tieBreaks: number
   /** Running balance per player after each round, starting from 0. */
@@ -84,7 +85,7 @@ function emptyPlayer(id: string): PlayerStats {
     tiesLost: 0,
     cards: {},
     perSession: [],
-    multiCard: { 2: { rounds: 0, wins: 0, losses: 0 }, 3: { rounds: 0, wins: 0, losses: 0 }, 4: { rounds: 0, wins: 0, losses: 0 } },
+    multiCard: {},
   }
 }
 
@@ -102,7 +103,7 @@ export function computeStats(sessions: Session[]): Stats {
   const streak = new Map<string, { win: number; loss: number }>()
   const singles = new Map<string, { sum: number; n: number }>()
   const deals = new Map<number, number>()
-  const finishes: Record<Finish, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
+  const finishes: Record<Finish, number> = {}
   const running: Record<string, number> = {}
   const points: Record<string, number>[] = []
   let rounds = 0
@@ -138,7 +139,7 @@ export function computeStats(sessions: Session[]): Stats {
       amountSum += round.amount
       cardsSum += round.cardsDealt
       deals.set(round.cardsDealt, (deals.get(round.cardsDealt) ?? 0) + 1)
-      finishes[round.finish]++
+      finishes[round.finish] = (finishes[round.finish] ?? 0) + 1
       const ref = { round, sessionId: session.id }
       if (!biggestAmount || round.amount > biggestAmount.round.amount) biggestAmount = ref
       if (round.finish === 1) {
@@ -181,7 +182,7 @@ export function computeStats(sessions: Session[]): Stats {
           if (score === 14) p.aces++
           if (score === 2) p.twos++
         } else {
-          const multi = p.multiCard[round.finish]
+          const multi = (p.multiCard[round.finish] ??= { rounds: 0, wins: 0, losses: 0 })
           multi.rounds++
           if (won) multi.wins++
           if (lost) multi.losses++

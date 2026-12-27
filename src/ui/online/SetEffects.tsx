@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { setPlayed, SLIDE_MS } from '../../domain/game/playback'
-import type { Frame, SetSize } from '../../domain/game/playback'
+import { featOf, setPlayed, SLIDE_MS } from '../../domain/game/playback'
+import type { Feat, Frame } from '../../domain/game/playback'
 import { useT } from '../../i18n'
 import { playSet } from '../sound'
 
 /**
  * The celebration when a doffel, troffel or foffel takes the lead. It grows
  * with how rare the set is: a few stars round a doffel, more and the name for a
- * troffel, and stars over the whole table for a foffel.
+ * troffel, and stars over the whole table for a foffel or larger.
  */
 
-export type Burst = { n: number; playerId: string; size: SetSize }
+export type Burst = { n: number; playerId: string; size: number }
 
 /** How long each lasts, a little more than its animations in index.css. */
-const LASTS_MS: Record<SetSize, number> = { 2: 950, 3: 1700, 4: 2600 }
+const LASTS_MS: Record<Feat, number> = { 2: 950, 3: 1700, 4: 2600 }
 
 /** The celebrations going on, each starting when the cards of its set have landed. */
 export function useSetEffects({ game, placed }: Pick<Frame, 'game' | 'placed'>): Burst[] {
@@ -30,9 +30,9 @@ export function useSetEffects({ game, placed }: Pick<Frame, 'game' | 'placed'>):
     // Not stopped when the next card is played, or a quick player would cut it short.
     setTimeout(() => {
       setBursts((b) => [...b, { n, playerId: placed.playerId, size }])
-      playSet(size)
+      playSet(featOf(size))
     }, SLIDE_MS)
-    setTimeout(() => setBursts((b) => b.filter((x) => x.n !== n)), SLIDE_MS + LASTS_MS[size])
+    setTimeout(() => setBursts((b) => b.filter((x) => x.n !== n)), SLIDE_MS + LASTS_MS[featOf(size)])
   }, [game, placed])
   return bursts
 }
@@ -49,7 +49,7 @@ function ring(count: number, reach: number, size: number, delay = 0): Star[] {
   })
 }
 
-const STARS: Record<SetSize, Star[]> = {
+const STARS: Record<Feat, Star[]> = {
   2: ring(10, 15, 5),
   3: [...ring(12, 21, 6.5), ...ring(10, 14, 4.5, 180)],
   4: [...ring(16, 34, 8), ...ring(14, 25, 6, 220), ...ring(16, 42, 7, 520), ...ring(10, 16, 5, 800)],
@@ -72,11 +72,11 @@ export function SetEffects({ bursts, nameOf, place }: Props) {
         {bursts.map((b) => (
           <div key={b.n}>
             <span className="sr-only">
-              {nameOf(b.playerId)}: {t.common.finishes[b.size]}
+              {nameOf(b.playerId)}: {t.common.finishes(b.size)}
             </span>
             {/* The stars of a foffel come from the middle and fill the table. */}
-            <div aria-hidden className="absolute" style={b.size === 4 ? { left: '50%', top: '50%' } : place(b.playerId)}>
-              {STARS[b.size].map((s, i) => (
+            <div aria-hidden className="absolute" style={b.size >= 4 ? { left: '50%', top: '50%' } : place(b.playerId)}>
+              {STARS[featOf(b.size)].map((s, i) => (
                 <svg
                   key={i}
                   viewBox="-12 -12 24 24"
@@ -100,10 +100,10 @@ export function SetEffects({ bursts, nameOf, place }: Props) {
             {b.size > 2 && (
               <p
                 aria-hidden
-                className={`set-name absolute inset-x-0 top-1/2 text-center font-extrabold whitespace-nowrap text-amber-300 ${b.size === 4 ? 'text-[17cqw]' : 'text-[12cqw]'}`}
-                style={{ animationDuration: `${LASTS_MS[b.size] - 100}ms` }}
+                className={`set-name absolute inset-x-0 top-1/2 text-center font-extrabold whitespace-nowrap text-amber-300 ${b.size === 4 ? 'text-[17cqw]' : b.size > 4 ? 'text-[14cqw]' : 'text-[12cqw]'}`}
+                style={{ animationDuration: `${LASTS_MS[featOf(b.size)] - 100}ms` }}
               >
-                {t.common.finishes[b.size]}!
+                {t.common.finishes(b.size)}!
               </p>
             )}
           </div>

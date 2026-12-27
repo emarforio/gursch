@@ -184,7 +184,8 @@ function Overview({ stats, person, allSessions }: { stats: Stats; person: Person
   const t = useT()
   const big = stats.biggestAmount
   const diff = stats.largestDiff
-  const sets = stats.finishes[2] + stats.finishes[3] + stats.finishes[4]
+  const ended = (n: number) => stats.finishes[n] ?? 0
+  const sets = stats.rounds - ended(1)
   return (
     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Tile label={t.stats.rounds} value={stats.rounds} note={allSessions ? t.stats.inSessions(stats.sessions) : undefined} />
@@ -207,7 +208,7 @@ function Overview({ stats, person, allSessions }: { stats: Stats; person: Person
       <Tile
         label={t.stats.multiCard}
         value={sets}
-        note={t.stats.finishCounts(stats.finishes[2], stats.finishes[3], stats.finishes[4])}
+        note={t.stats.finishCounts(ended(2), ended(3), ended(4), sets - ended(2) - ended(3) - ended(4))}
       />
     </div>
   )
@@ -217,7 +218,7 @@ function Overview({ stats, person, allSessions }: { stats: Stats; person: Person
 function PlayerDetail(props: { p: PlayerStats; stats: Stats; person: Person; color: string; sessions: Session[] | null }) {
   const { p, stats, person, color, sessions } = props
   const allSessions = sessions !== null
-  const multi = ([2, 3, 4] as const).filter((f) => p.multiCard[f].rounds > 0)
+  const multi = Object.keys(p.multiCard).map(Number).sort((a, b) => a - b)
   const th = 'px-2 py-2 text-right font-medium'
   const td = 'tabular px-2 py-2 text-right'
   const t = useT()
@@ -287,10 +288,10 @@ function PlayerDetail(props: { p: PlayerStats; stats: Stats; person: Person; col
               <tbody>
                 {multi.map((f) => (
                   <tr key={f} className="border-t border-line">
-                    <th scope="row" className="px-3 py-2 text-left font-medium">{t.common.finishes[f]}</th>
-                    <td className={td}>{p.multiCard[f].rounds}</td>
-                    <td className={td}>{p.multiCard[f].wins}</td>
-                    <td className={`${td} pr-3`}>{p.multiCard[f].losses}</td>
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{t.common.finishes(f)}</th>
+                    <td className={td}>{p.multiCard[f]!.rounds}</td>
+                    <td className={td}>{p.multiCard[f]!.wins}</td>
+                    <td className={`${td} pr-3`}>{p.multiCard[f]!.losses}</td>
                   </tr>
                 ))}
               </tbody>

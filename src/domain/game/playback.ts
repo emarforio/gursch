@@ -10,8 +10,9 @@ import type { Trick } from './trick'
  * The table shows it play by play instead, so everyone can follow.
  */
 
-/** Doffel, troffel, foffel. */
-export type SetSize = 2 | 3 | 4
+/** How much a set is celebrated: as a doffel, a troffel or a foffel. Larger sets are celebrated as a foffel. */
+export type Feat = 2 | 3 | 4
+export const featOf = (size: number): Feat => Math.min(size, 4) as Feat
 
 export type Play = { playerId: string; cards: Card[] }
 
@@ -30,7 +31,7 @@ const BETWEEN_MS = 250
 /** A finished trick, before the next one starts by itself. */
 const TRICK_MS = 1000
 /** Extra time for a doffel, troffel or foffel to be celebrated, when more follows by itself. */
-const SET_MS: Record<SetSize, number> = { 2: 300, 3: 900, 4: 1700 }
+const SET_MS: Record<Feat, number> = { 2: 300, 3: 900, 4: 1700 }
 /** The last card of the round, before the winner and the loser are shown. */
 const LAST_MS = 900
 /** The most that can happen in one update: a trick is finished, and the last one plays itself. More means updates were missed. */
@@ -40,11 +41,11 @@ const MOST_TRICKS = 2
  * The size of the set just played, or null when it was none. It has to take the
  * lead: two equal cards given away because they are the lowest are no feat.
  */
-export function setPlayed(game: PublicGame, placed: Play | null): SetSize | null {
+export function setPlayed(game: PublicGame, placed: Play | null): number | null {
   if (!placed || game.trick?.holderId !== placed.playerId) return null
   const { cards } = placed
-  if (cards.length < 2 || cards.length > 4 || cards.some((c) => valueOf(c) !== valueOf(cards[0]!))) return null
-  return cards.length as SetSize
+  if (cards.length < 2 || cards.some((c) => valueOf(c) !== valueOf(cards[0]!))) return null
+  return cards.length
 }
 
 const total = (trick: Trick, id: string) => trick.plays[id]?.length ?? 0
@@ -101,7 +102,7 @@ export function framesBetween(before: PublicGame, after: PublicGame): Frame[] {
   const all = (tricks: Trick[], id: string) => tricks.reduce((n, t) => n + total(t, id), 0)
   const played = after.trick ? [...after.tricks, after.trick] : after.tricks
   let tricks = before.tricks
-  let trick = before.trick ?? startTrick(seats, after.leaderId)
+  let trick = before.trick ?? startTrick(seats, after.leaderId, after.decks)
   const frames: Frame[] = []
   let extra = 0
   const show = (now: Trick, placed: Play | null, ms: number) => {
@@ -119,13 +120,13 @@ export function framesBetween(before: PublicGame, after: PublicGame): Frame[] {
       // The turn stays with the player until their cards have landed, and only then moves on.
       show({ ...next, turnId: play.playerId }, play, SLIDE_MS)
       const size = setPlayed(frames.at(-1)!.game, play)
-      extra = size ? SET_MS[size] : 0
+      extra = size ? SET_MS[featOf(size)] : 0
       if (next.turnId !== null) {
         trick = next
         show(trick, null, BETWEEN_MS + extra)
       } else {
         tricks = [...tricks, next]
-        trick = startTrick(seats, next.holderId)
+        trick = startTrick(seats, next.holderId, after.decks)
         show(trick, null, TRICK_MS + extra)
       }
     }

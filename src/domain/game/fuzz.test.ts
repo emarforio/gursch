@@ -56,8 +56,8 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       // The lowest cards are always allowed, so a player can never be stuck.
       if (legal.length === 0) throw new Error(`${id} has no legal play`)
       // Every play found is also one the hand can select, so the UI never hides a legal card.
-      // Listing every combination takes too long for a large hand, so there it is what the hand lets a player pick.
-      if (hand.length > 26) {
+      // Listing every combination takes too long for the hands and sets of several decks, so there it is what the hand lets a player pick.
+      if ((s.decks ?? 1) > 1) {
         const play = pick(legal, random)
         if (!play.every((c, i) => selectable(trick, id, hand, play.slice(0, i)).has(c))) throw new Error('selectable missed a play')
         return { type: 'play', cards: play }
@@ -109,14 +109,17 @@ function playRound(players: number, cards: number, seed: number, decks = 1): Gam
 
 describe('random rounds', () => {
   it('work with several decks mixed together', () => {
+    let largest = 0
     for (const [players, cards, decks] of [[2, 6, 5], [2, 26, 5], [4, 26, 2], [7, 14, 2], [10, 6, 2], [10, 10, 2], [10, 26, 5], [3, 52, 3], [2, 130, 5]] as const) {
       for (let seed = 1; seed <= (cards > 26 ? 1 : 6); seed++) {
         const s = playRound(players, cards, seed * 31, decks)
         expect(Object.keys(s.result!.scores)).toHaveLength(players)
-        // A foffel is still the largest set.
-        expect(Math.max(...s.tricks.map((t) => t.required))).toBeLessThanOrEqual(4)
+        expect(s.tricks.at(-1)!.required).toBe(s.result!.finish)
+        largest = Math.max(largest, ...s.tricks.map((t) => t.required))
       }
     }
+    // Sets larger than a foffel are played too.
+    expect(largest).toBeGreaterThan(4)
   }, 60_000)
 
   it('always finish with a score for everyone', () => {

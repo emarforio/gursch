@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../data/store'
+import { decksOf } from '../../domain/deal'
 import { isEditable } from '../../domain/session'
 import type { Round } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -55,6 +56,7 @@ export function RoundEditPage() {
         person={peopleOf(session, players)}
         formula={round.formula}
         cards={round.cardsDealt}
+        decks={decksOf(session.config)}
         initial={round}
         saveLabel={t.roundEdit.save}
         onSave={save}

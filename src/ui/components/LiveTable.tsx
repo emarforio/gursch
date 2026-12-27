@@ -125,7 +125,7 @@ function Middle({ session, last, person }: { session: Session; last: Round | und
         <p className="mt-2 text-sm">
           {t.shared.lastRound} <span className="font-semibold">{person(last.loserId).name}</span> {t.common.owes}{' '}
           <span className="font-semibold">{person(last.winnerId).name}</span> <span className="tabular font-bold">{fmtMoney(last.amount)}</span>
-          {last.finish > 1 && <span> · {t.common.finishes[last.finish]}</span>}
+          {last.finish > 1 && <span> · {t.common.finishes(last.finish)}</span>}
         </p>
       )}
     </div>

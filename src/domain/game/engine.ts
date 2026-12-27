@@ -44,6 +44,8 @@ export type GameState = {
   /** Player ids clockwise. */
   seats: string[]
   cardsDealt: number
+  /** How many decks are mixed together. Missing in games stored before there could be several. */
+  decks?: number
   phase: Phase
   /** Cards still to be drawn. The top of the deck is the end of the array. */
   deck: Card[]
@@ -188,6 +190,7 @@ export function newRound(seats: string[], cardsDealt: number, random: Random, de
   const s: GameState = {
     seats: [...seats],
     cardsDealt,
+    decks,
     phase: 'firstTrade',
     deck: shuffle(cards, random),
     discard: [],
@@ -262,7 +265,7 @@ function startPlay(s: GameState) {
   s.faceUp = {}
   s.lastOpen = null
   forgetFresh(s)
-  s.trick = startTrick(s.seats, s.leaderId)
+  s.trick = startTrick(s.seats, s.leaderId, s.decks)
   playForced(s)
 }
 
@@ -324,12 +327,12 @@ function finishTrick(s: GameState) {
   s.tricks = [...s.tricks, trick]
   s.trick = null
   if (s.hands[s.seats[0]!]!.length > 0) {
-    s.trick = startTrick(s.seats, trick.holderId)
+    s.trick = startTrick(s.seats, trick.holderId, s.decks)
     return
   }
   const scores: Scores = {}
   for (const id of s.seats) scores[id] = trick.plays[id]!.reduce((sum, c) => sum + valueOf(c), 0)
-  s.result = { scores, finish: trick.required as Finish, lastTrickLeaderId: trick.starterId }
+  s.result = { scores, finish: trick.required, lastTrickLeaderId: trick.starterId }
   s.phase = 'over'
 }
 

@@ -1,3 +1,4 @@
+import { maxSet } from '../deal'
 import { allInHand, valueOf, without } from './cards'
 import type { Card } from './cards'
 
@@ -24,14 +25,16 @@ export type Trick = {
   out: string[]
   /** Whose turn it is, or null when the trick is complete. */
   turnId: string | null
+  /** How many decks the game is played with, which limits the largest set. Missing in games stored before there could be several. */
+  decks?: number
 }
 
 export type PlayProblem = 'notYourTurn' | 'notInHand' | 'notASet' | 'wrongCount' | 'tooFew' | 'tooMany' | 'setTooLow' | 'between' | 'outCannotRaise' | 'overFoffel'
 
-/** No trick takes more than four cards from each player: a foffel is the largest finish, also with several decks. */
-export const MAX_TRICK_CARDS = 4
+/** The most cards this trick takes from each player: as many as there are of one value, so a foffel with one deck. */
+const maxCards = (trick: Trick): number => maxSet(trick.decks ?? 1)
 
-export function startTrick(seats: string[], starterId: string): Trick {
+export function startTrick(seats: string[], starterId: string, decks = 1): Trick {
   return {
     starterId,
     plays: Object.fromEntries(seats.map((id) => [id, []])),
@@ -40,6 +43,7 @@ export function startTrick(seats: string[], starterId: string): Trick {
     holderId: starterId,
     out: [],
     turnId: starterId,
+    decks,
   }
 }
 
@@ -69,7 +73,7 @@ export function checkPlay(trick: Trick, playerId: string, hand: readonly Card[],
   if (cards.length === 0 || !allInHand(hand, cards)) return 'notInHand'
 
   // Starting the trick: one card or a set of the same value.
-  if (trick.required === 0) return !sameValue(cards) ? 'notASet' : cards.length > MAX_TRICK_CARDS ? 'overFoffel' : null
+  if (trick.required === 0) return !sameValue(cards) ? 'notASet' : cards.length > maxCards(trick) ? 'overFoffel' : null
 
   const played = trick.plays[playerId]?.length ?? 0
   const short = trick.required - played
@@ -79,7 +83,7 @@ export function checkPlay(trick: Trick, playerId: string, hand: readonly Card[],
     // That goes for a first play and for a top-up, but a player already out of the trick cannot raise.
     if (played > 0 && trick.out.includes(playerId)) return 'outCannotRaise'
     if (!sameValue(cards)) return 'notASet'
-    if (played + cards.length > MAX_TRICK_CARDS) return 'overFoffel'
+    if (played + cards.length > maxCards(trick)) return 'overFoffel'
     return valueOf(cards[0]!) >= trick.bar ? null : 'setTooLow'
   }
   if (cards.length < short) return 'tooFew'
@@ -171,48 +175,42 @@ export function legalPlays(trick: Trick, playerId: string, hand: readonly Card[]
     const byValue = new Map<number, Card[]>()
     for (const c of hand) byValue.set(valueOf(c), [...(byValue.get(valueOf(c)) ?? []), c])
     for (const same of byValue.values()) {
-      for (let k = short + 1; k <= Math.min(same.length, MAX_TRICK_CARDS - played); k++) candidates.push(...combinations(same, k))
+      for (let k = short + 1; k <= Math.min(same.length, maxCards(trick) - played); k++) candidates.push(...combinations(same, k))
     }
   }
   return candidates.filter((cards) => checkPlay(trick, playerId, hand, cards) === null)
 }
 
 /**
- * One example of every allowed play that differs in its values. Cards of the
- * same value are interchangeable, so this stays small however large the hand is.
- */
-function playsByValue(trick: Trick, playerId: string, hand: readonly Card[]): Card[][] {
-  if (trick.turnId !== playerId || hand.length === 0) return []
-  const byValue = new Map<number, Card[]>()
-  for (const c of hand) byValue.set(valueOf(c), [...(byValue.get(valueOf(c)) ?? []), c])
-  // One more of each value than can be played is enough to know what would be kept back, and quicker to check.
-  const groups = [...byValue.values()].map((same) => same.slice(0, MAX_TRICK_CARDS + 1))
-  const few = groups.flat()
-  const short = Math.min(cardsToPlay(trick, playerId), hand.length)
-  const candidates: Card[][] = []
-  // Exactly the cards needed: some number of cards of each value.
-  const pick = (group: number, chosen: Card[]) => {
-    if (chosen.length === short) return void candidates.push(chosen)
-    if (group === groups.length) return
-    const same = groups[group]!
-    for (let k = 0; k <= Math.min(same.length, short - chosen.length); k++) pick(group + 1, [...chosen, ...same.slice(0, k)])
-  }
-  pick(0, [])
-  // Larger sets, which raise the count. checkPlay knows who may.
-  for (const same of groups) for (let k = short + 1; k <= Math.min(same.length, MAX_TRICK_CARDS); k++) candidates.push(same.slice(0, k))
-  return candidates.filter((cards) => checkPlay(trick, playerId, few, cards) === null)
-}
-
-/**
  * The cards that can be added to `selected` so that it is still part of a
- * play the rules allow. Cards already selected are not included.
+ * play the rules allow. Cards already selected are not included. Works from
+ * the values alone, so it is quick however large the hand and the trick are.
  */
 export function selectable(trick: Trick, playerId: string, hand: readonly Card[], selected: readonly Card[]): Set<Card> {
+  if (trick.turnId !== playerId || hand.length === 0) return new Set()
   const count = (cards: readonly Card[], value: number) => cards.filter((c) => valueOf(c) === value).length
+  const distinct = [...new Set(hand.map(valueOf))]
+  const short = cardsToPlay(trick, playerId)
+  const played = trick.plays[playerId]?.length ?? 0
   const values = new Set<number>()
-  for (const play of playsByValue(trick, playerId, hand)) {
-    if (!selected.every((c) => count(play, valueOf(c)) >= count(selected, valueOf(c)))) continue
-    for (const c of play) if (count(play, valueOf(c)) > count(selected, valueOf(c))) values.add(valueOf(c))
+
+  // Exactly the cards needed. The ones below the bar have to be the lowest in the hand, and the rest can be any that
+  // match or beat it. So what can be played is given by how many of the lowest cards are in it.
+  const low = hand.filter((c) => valueOf(c) < trick.bar).sort((a, b) => valueOf(a) - valueOf(b))
+  const high = hand.length - low.length
+  const picked = selected.filter((c) => valueOf(c) >= trick.bar).length
+  for (let n = Math.max(0, short - high); n <= Math.min(short, low.length); n++) {
+    const lowest = low.slice(0, n)
+    if (picked > short - n || selected.some((c) => valueOf(c) < trick.bar && count(lowest, valueOf(c)) < count(selected, valueOf(c)))) continue
+    for (const v of distinct) if (v >= trick.bar ? picked < short - n : count(lowest, v) > count(selected, v)) values.add(v)
+  }
+
+  // A larger set, which raises the count. A player already out of the trick cannot.
+  if (played === 0 || !trick.out.includes(playerId)) {
+    for (const v of distinct) {
+      const most = Math.min(count(hand, v), maxCards(trick) - played)
+      if (v >= trick.bar && most > short && most > selected.length && selected.every((c) => valueOf(c) === v)) values.add(v)
+    }
   }
   return new Set(hand.filter((c) => values.has(valueOf(c)) && !selected.includes(c)))
 }

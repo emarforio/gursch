@@ -7,7 +7,7 @@ Gursch (also Gurch, Gurka) is a short trick-based card game. One round is a sing
 - **Deck:** a standard 52-card deck, no jokers. With many players, or to make the cards harder to predict, you can mix several decks together.
 - **Card values:** only the value matters, suits are ignored. 2 is lowest, then 3–10, jack (11), queen (12), king (13) and ace (14) is highest.
 - **Goal:** finish the round holding as low a card as possible. The player who plays the lowest card in the last trick wins the round, and the player who plays the highest card loses it.
-- **Our names for sets:** a pair is a **doffel** (plural dofflar), three of a kind is a **troffel** (trofflar), four of a kind is a **foffel** (fofflar).
+- **Our names for sets:** a pair is a **doffel** (plural dofflar), three of a kind is a **troffel** (trofflar), four of a kind is a **foffel** (fofflar). With several decks there can be more: five of a kind is a **5-offel**, six a **6-offel** and so on.
 
 ## Dealing
 
@@ -78,7 +78,7 @@ A player who failed to beat the bar earlier in the same trick has lost that tric
 - Whoever starts a trick may start with several cards, as long as they all have the same value.
 - The players after them must then play that many cards, and each card is judged on its own: every card must either match or beat the bar, or be the lowest card in the hand. You may beat one card and not the other, for example a jack and a 4 against two sixes.
 - **Only a set raises the bar.** Beating a doffel with two different cards (jack and 4) does not change what the next player has to beat. To raise the bar you must play a doffel (or troffel, foffel) of equal or higher value.
-- **A foffel is the largest set.** With several decks you can hold five or more cards of the same value, but you can play at most four of them in one trick.
+- **With several decks a set can be larger than a foffel.** There are four cards of each value in every deck, so with two decks the largest set is an 8-offel.
 - **A set may be played on a single card.** This raises both the bar and the number of cards for the trick.
 - **Everyone must have the same number of cards after each trick.** A player who played fewer cards than the trick ended up requiring plays again when the turn comes back to them, adding only as many cards as they are short. Such a top-up card only needs to beat one card of the set on the table.
 
@@ -123,7 +123,7 @@ A trick in which a doffel is played uses up two cards from everyone. If that emp
 
 It does not matter how the doffel came into the trick. The trick may have been started with a doffel, or started with a single card on which someone later played a doffel. It is still one trick, and if it uses up all the cards it is the last one.
 
-The same goes for a troffel when everyone has three cards left (scores 6–42) and a foffel when everyone has four cards left (scores 8–56). These finishes are rare.
+The same goes for a troffel when everyone has three cards left (scores 6–42) and a foffel when everyone has four cards left (scores 8–56). These finishes are rare. With several decks a round can end on a 5-offel or larger in the same way.
 
 ## Between rounds
 
@@ -160,10 +160,10 @@ Where these rules leave something open, the app plays it like this:
 - **After a round** there are a few seconds before the next one can be dealt, so everyone sees how it ended.
 - **The face-up card of the deal** lies on the table in front of each player only until the first trade has been chosen (with two cards each, until an open trade or play starts). After that you have to remember it.
 - **After an open trade** the cards each player took lie in front of them, marked with how many they took, or none, until the next open trade is suggested or play starts.
-- **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards from each player.
+- **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards per deck from each player: four with one deck, eight with two.
 - **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
-- **A doffel, troffel or foffel that takes the lead** in a trick is celebrated on the table, more the larger it is.
+- **A doffel, troffel, foffel or larger set that takes the lead** in a trick is celebrated on the table, more the larger it is.
 - **Cards played at the same time**, such as the whole last trick, are shown one player at a time.
 - **At the end of a round** the winner gets a crown and the loser a sad face.
 - **With one card each**, everyone looks at their card and presses "Ready to play". Then the cards are shown one by one, starting with the player who starts.

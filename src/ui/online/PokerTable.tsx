@@ -143,12 +143,16 @@ function overlap(size: CardSize, before: string): string {
   return wide ? '-ml-2.5' : '-ml-3.5'
 }
 
-/** Many cards, as in a large open trade, lie closer together so that the row is never wider than this part of the table. */
-const ROW = '42cqw'
-function squeeze(size: CardSize, count: number): CSSProperties | undefined {
-  if (count <= 6) return undefined
+/**
+ * More than four cards, as in a large set or open trade, lie closer together, so
+ * that the row stays clear of the seats and the other cards. The fewer players,
+ * the more room there is.
+ */
+function squeeze(size: CardSize, count: number, players: number): CSSProperties | undefined {
+  if (count <= 4) return undefined
+  const row = players === 2 ? '42cqw' : players <= 6 ? '20cqw' : '15cqw'
   const card = size === 'sm' ? '2.25rem' : '1.625rem'
-  return { marginLeft: `min(-0.875rem, calc((${ROW} - ${card}) / ${count - 1} - ${card}))` }
+  return { marginLeft: `min(-0.875rem, calc((${row} - ${card}) / ${count - 1} - ${card}))` }
 }
 
 const fromMiddle = ([x, y]: Point): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
@@ -338,13 +342,15 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                       {t.play.tookOpen(taken.length)}
                     </span>
                   )}
+                  {/* How many there are, where they lie too close together to count. */}
+                  {cards.length > 4 && !taken && <span className="tabular rounded-full bg-surface px-1.5 text-[10px] leading-4 font-bold text-text ring-1 ring-black/15">× {cards.length}</span>}
                   {cards.length > 0 && (
                     <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
                         <span
                           key={c}
                           className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
-                          style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length) : undefined) }}
+                          style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length, players) : undefined) }}
                         >
                           <CardFace card={c} size={size} />
                         </span>

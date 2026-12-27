@@ -1,4 +1,4 @@
-import { MAX_DECKS } from '../domain/deal'
+import { MAX_DECKS, maxSet } from '../domain/deal'
 import { DEFAULT_CONFIG } from '../domain/types'
 import { detached } from '../domain/session'
 import type { DealRule, Player, Round, Session, SessionConfig, SessionPlayer } from '../domain/types'
@@ -68,7 +68,7 @@ function configOf(v: unknown): SessionConfig {
 
 function roundOf(v: unknown): Round {
   check(isObject(v) && isText(v.id) && v.id !== '' && isNumber(v.at) && isNumber(v.cardsDealt) && isNumber(v.amount) && isText(v.formula))
-  check(v.finish === 1 || v.finish === 2 || v.finish === 3 || v.finish === 4)
+  check(isNumber(v.finish) && Number.isInteger(v.finish) && v.finish >= 1 && v.finish <= maxSet(MAX_DECKS))
   check(isIds(v.seats) && v.seats.length >= 2 && isObject(v.scores))
   const scores: Record<string, number> = {}
   for (const id of v.seats) {

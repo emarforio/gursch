@@ -39,7 +39,7 @@ export const sv: Dictionary = {
     tapAgain: 'Tryck igen för att bekräfta',
     card: (value) => FACE_LETTERS[value] ?? String(value),
     faceCards: { 11: 'Knekt', 12: 'Dam', 13: 'Kung', 14: 'Ess' },
-    finishes: { 1: 'Enkel', 2: 'Doffel', 3: 'Troffel', 4: 'Foffel' },
+    finishes: (n) => ['Enkel', 'Doffel', 'Troffel', 'Foffel'][n - 1] ?? `${n}-offel`,
   },
 
   nav: {
@@ -94,6 +94,7 @@ export const sv: Dictionary = {
     change: 'Ändra',
     finishedOn: 'Slutade på',
     finish: 'Avslut',
+    finishCards: 'Kort var',
   },
 
   formula: {
@@ -438,7 +439,7 @@ export const sv: Dictionary = {
       tooMany: 'Spela färre kort.',
       setTooLow: 'En kombination måste vara lika med eller slå ribban för att höja den.',
       outCannotRaise: 'Du är ute ur sticket och kan inte höja det.',
-      overFoffel: 'Ett stick kan ta högst fyra kort från varje spelare.',
+      overFoffel: 'Ett stick kan inte ta så många kort från varje spelare.',
       between: 'Spela ett kort som är lika med eller slår ribban, eller ditt lägsta kort.',
       wrongPhase: 'Det går inte just nu.',
       notSeated: 'Du spelar inte i det här spelet.',
@@ -591,7 +592,7 @@ export const sv: Dictionary = {
     tieBreaks: 'Särskiljningar',
     ofRounds: (percent) => `${percent} av rundorna`,
     multiCard: 'Avslut med flera kort',
-    finishCounts: (two, three, four) => `${two} dofflar, ${three} trofflar, ${four} fofflar`,
+    finishCounts: (two, three, four, more) => `${two} dofflar, ${three} trofflar, ${four} fofflar${more > 0 ? `, ${more} större` : ''}`,
     wins: 'Vinster',
     losses: 'Förluster',
     shareOfRounds: (percent, n) => `${percent} av ${rounds(n)}`,
@@ -609,7 +610,7 @@ export const sv: Dictionary = {
     tiesNote: 'till fördel – till nackdel',
     averageCard: 'Snittkort',
     finalCards: 'Slutkort',
-    multiResults: 'Dofflar, trofflar och fofflar',
+    multiResults: 'Avslut på flera kort',
     perSession: 'Session för session',
     session: 'Session',
     headToHead: 'Inbördes möten',

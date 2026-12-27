@@ -90,6 +90,7 @@ export function GamePage({ session }: { session: Session }) {
           person={person}
           formula={session.config.formula}
           cards={cards}
+          decks={decks}
           onSave={save}
         />
       </div>

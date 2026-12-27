@@ -65,15 +65,16 @@ describe('selectable', () => {
   it('finds the same cards as trying every combination', () => {
     const random = seeded(11)
     const deck = deckOf(2)
-    for (let n = 0; n < 150; n++) {
+    for (let n = 0; n < 300; n++) {
       const dealt = shuffle(deck, random)
       const first = dealt[0]!
-      const set = deck.filter((x) => valueOf(x) === valueOf(first)).slice(0, 1 + (n % 4))
-      const hand = dealt.filter((x) => !set.includes(x)).slice(0, 9)
-      const t = applyPlay(startTrick(seats, 'A'), seats, 'A', set)
+      const set = deck.filter((x) => valueOf(x) === valueOf(first)).slice(0, 1 + (n % 6))
+      // Few values, so that large sets are common.
+      const hand = dealt.filter((x) => !set.includes(x) && valueOf(x) % 3 === 0).slice(0, 9)
+      const t = applyPlay(startTrick(seats, 'A', 2), seats, 'A', set)
       const plays = legalPlays(t, 'B', hand)
       const some = plays[Math.floor(random() * plays.length)]!
-      for (const picked of [[], some.slice(0, 1), some.slice(0, 2)]) {
+      for (const picked of [[], some.slice(0, 1), some.slice(0, 2), some.slice(0, 4)]) {
         const expected = new Set(plays.filter((p) => picked.every((x) => p.includes(x))).flat().filter((x) => !picked.includes(x)))
         expect(selectable(t, 'B', hand, picked)).toEqual(expected)
       }
@@ -82,21 +83,43 @@ describe('selectable', () => {
 
   it('is quick with the largest hand there can be', () => {
     const hand = shuffle(deckOf(5), seeded(5)).slice(0, 130)
-    const twos = [c(2), c(2, 1), c(2, 2), c(2, 3)]
-    const t = applyPlay(startTrick(seats, 'A'), seats, 'A', twos)
+    const twos = Array.from({ length: 20 }, (_, n) => c(2, n))
+    const t = applyPlay(startTrick(seats, 'A', 5), seats, 'A', twos)
     const start = Date.now()
     expect(selectable(t, 'B', hand, []).size).toBe(130)
-    expect(Date.now() - start).toBeLessThan(1000)
+    expect(Date.now() - start).toBeLessThan(200)
   })
 })
 
 describe('several decks', () => {
-  it('keep a foffel as the largest set, also when starting a trick', () => {
-    const sevens = [0, 1, 2, 3, 4, 5].map((n) => c(7, n))
-    const t = startTrick(seats, 'A')
-    expect(checkPlay(t, 'A', sevens, sevens.slice(0, 4))).toBeNull()
-    expect(checkPlay(t, 'A', sevens, sevens.slice(0, 5))).toBe('overFoffel')
-    expect(Math.max(...legalPlays(t, 'A', sevens).map((p) => p.length))).toBe(4)
+  it('allow sets of up to four cards per deck', () => {
+    const sevens = Array.from({ length: 12 }, (_, n) => c(7, n))
+    const one = startTrick(seats, 'A')
+    expect(checkPlay(one, 'A', sevens, sevens.slice(0, 4))).toBeNull()
+    expect(checkPlay(one, 'A', sevens, sevens.slice(0, 5))).toBe('overFoffel')
+    const two = startTrick(seats, 'A', 2)
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 5))).toBeNull()
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 8))).toBeNull()
+    expect(checkPlay(two, 'A', sevens, sevens.slice(0, 9))).toBe('overFoffel')
+  })
+
+  it('raise with a 5-offel, which everyone then has to follow with five cards', () => {
+    const nines = [0, 1, 2, 3, 4].map((n) => c(9, n))
+    const hands = { A: [c(8), c(2), c(3), c(4), c(5)], B: nines, C: [c(9, 5), c(9, 6), c(10), c(11), c(12)] }
+    const t = playAll(hands, [['A', [c(8)]], ['B', nines]], startTrick(seats, 'A', 2))
+    expect(t).toMatchObject({ required: 5, bar: 9, holderId: 'B', turnId: 'C' })
+    expect(checkPlay(t, 'C', hands.C, hands.C.slice(0, 4))).toBe('tooFew')
+    expect(checkPlay(t, 'C', hands.C, hands.C)).toBeNull()
+  })
+
+  it('end the round on a 5-offel when it uses up everyone\'s cards', () => {
+    const sixes = [0, 1, 2, 3, 4].map((n) => c(6, n))
+    let s = newRound(['A', 'B'], 5, seeded(3), 2)
+    s = { ...s, phase: 'openTrade', leaderId: 'A', hands: { A: sixes, B: [c(2), c(3), c(4), c(5), c(14)] } }
+    s = apply(s, 'A', { type: 'ready' }, seeded(1))
+    s = apply(s, 'B', { type: 'ready' }, seeded(1))
+    s = apply(s, 'A', { type: 'play', cards: sixes }, seeded(1))
+    expect(s.result).toEqual({ scores: { A: 30, B: 28 }, finish: 5, lastTrickLeaderId: 'A' })
   })
 
   it('let two cards that look the same be played as a doffel', () => {
