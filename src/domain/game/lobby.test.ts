@@ -84,6 +84,15 @@ describe('a lobby', () => {
     expect(problem('host', { op: 'start' })).toBe('needTwo')
   })
 
+  it('lets the host close it before the game starts', () => {
+    const { db, run, problem } = table()
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    expect(problem('bo', { op: 'end' })).toBe('notHost')
+    run('host', { op: 'end' })
+    expect(db.lobby.status).toBe('closed')
+    expect(db.lobby.session).toBeNull()
+  })
+
   it('deals on the server, plays a round through and records it', () => {
     const { db, run, problem } = table()
     run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })

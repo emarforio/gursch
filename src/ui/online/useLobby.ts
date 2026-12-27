@@ -15,7 +15,9 @@ export { MAX_ONLINE }
 
 const NAME_KEY = 'gursch.v1.onlineName'
 const EMOJI_KEY = 'gursch.v1.onlineEmoji'
-const GAME_KEY = 'gursch.v1.onlineGame'
+const GAMES_KEY = 'gursch.v1.onlineGames'
+/** Held the one game that was remembered before there could be several. */
+const OLD_GAME_KEY = 'gursch.v1.onlineGame'
 
 function read(key: string): string | null {
   try {
@@ -41,8 +43,33 @@ function forget(key: string) {
   }
 }
 
-/** The lobby this device is playing in, so a player who closed it can find the way back. */
-export const savedGame = (): string | null => read(GAME_KEY)
+/** The lobbies this device is in, last opened first, so a player who closed one can find the way back. */
+export function savedGames(): string[] {
+  let codes: string[] = []
+  try {
+    const saved: unknown = JSON.parse(read(GAMES_KEY) ?? '[]')
+    if (Array.isArray(saved)) codes = saved.filter((c) => typeof c === 'string')
+  } catch {
+    // Not a list, so nothing to go back to.
+  }
+  const old = read(OLD_GAME_KEY)
+  return old && !codes.includes(old) ? [...codes, old] : codes
+}
+
+function saveGames(codes: string[]) {
+  write(GAMES_KEY, JSON.stringify(codes))
+  forget(OLD_GAME_KEY)
+}
+
+function rememberGame(code: string) {
+  const codes = savedGames()
+  if (codes[0] !== code) saveGames([code, ...codes.filter((c) => c !== code)])
+}
+
+export function forgetGame(code: string) {
+  const codes = savedGames()
+  if (codes.includes(code)) saveGames(codes.filter((c) => c !== code))
+}
 
 export const savedName = (): string => read(NAME_KEY) ?? ''
 export const saveName = (name: string) => write(NAME_KEY, name)
@@ -99,9 +126,9 @@ export function useLobby(code: string) {
   // Remember the lobby while this player is in it, and forget it once the game is over or they are out of it.
   useEffect(() => {
     if (load.status === 'missing' || (lobby && (lobby.status === 'closed' || (uid && !lobby.members[uid])))) {
-      if (savedGame() === code) forget(GAME_KEY)
+      forgetGame(code)
     } else if (lobby && uid && lobby.members[uid]) {
-      write(GAME_KEY, code)
+      rememberGame(code)
     }
   }, [load.status, lobby, uid, code])
 

@@ -7,6 +7,7 @@ import { useStore } from '../../data/store'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
 import { Button } from '../components/Button'
+import { ConfirmButton } from '../components/Controls'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
 import { RenameGame } from '../components/GameName'
 import { Icon } from '../components/Icon'
@@ -96,7 +97,7 @@ function LobbyView({ code }: { code: string }) {
   return (
     <section>
       <h1 className="text-2xl font-bold">{t.lobby.closedTitle}</h1>
-      <p className="mt-2 text-muted">{t.lobby.closedNote}</p>
+      <p className="mt-2 text-muted">{session ? t.lobby.closedNote : t.lobby.neverStarted}</p>
       {me && !user && (
         <div className="mt-4 rounded-xl bg-surface p-3">
           <p className="mb-3">{t.lobby.signInToKeep}</p>
@@ -241,6 +242,11 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
     if (await L.request({ op: 'leave', uid: myId })) navigate('/online')
   }
 
+  /** Only the host can, and only before the game: it is gone for everyone. */
+  async function close() {
+    if (await L.request({ op: 'end' })) navigate('/online')
+  }
+
   function changeEmoji(emoji: string) {
     saveEmoji(emoji)
     void L.request({ op: 'join', name: me.name, emoji })
@@ -323,7 +329,11 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
         </div>
       )}
 
-      {!isHost && (
+      {isHost ? (
+        <div className="mt-6 flex justify-end">
+          <ConfirmButton label={t.lobby.close} icon="close" onConfirm={() => void close()} />
+        </div>
+      ) : (
         <Button variant="quiet" className="mt-4 flex items-center gap-2 self-start px-0" disabled={busy} onClick={leave}>
           <Icon name="leave" size={18} />
           {t.lobby.leave}
