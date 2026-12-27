@@ -357,6 +357,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                 style={seatStyle(place)}
                 right={place.side === 'right'}
                 small={!roomy && place.side !== null}
+                // The same width for everyone but the longest names, where there is room for it.
+                minWidth={LAYOUTS[players] ? (roomy ? '6rem' : '5rem') : undefined}
                 onOpen={open}
                 seatRef={(el) => void (el ? seats.current.set(id, el) : seats.current.delete(id))}
               />
@@ -419,12 +421,13 @@ type SeatProps = {
   right: boolean
   /** Whether there is so little room that a long name is written smaller. */
   small: boolean
+  minWidth: string | undefined
   onOpen: () => void
   seatRef: (el: HTMLButtonElement | null) => void
 }
 
 /** A player's place at the table: avatar, name, cards in hand or score, and what everyone can see. */
-function Seat({ id, name, emoji, game, balance, status, vote, result, style, right, small, onOpen, seatRef }: SeatProps) {
+function Seat({ id, name, emoji, game, balance, status, vote, result, style, right, small, minWidth, onOpen, seatRef }: SeatProps) {
   const t = useT()
   const trick = game.phase === 'play' ? game.trick : null
   const turn = turnOf(game) === id
@@ -449,7 +452,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, rig
       className={`absolute flex w-max flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
         turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
       }`}
-      style={style}
+      style={{ ...style, minWidth }}
     >
       {starterOf(game) === id && <span className={`${pill} ${amber} -top-2.5`}>{t.play.starts}</span>}
       {result && (

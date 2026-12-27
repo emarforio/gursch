@@ -83,6 +83,7 @@ export function Table(props: Props) {
   // What the player can do never waits for that, except that the round is not over until its last card is shown.
   const ending = props.game.phase === 'over' && shown.phase !== 'over'
   const game = ending ? shown : props.game
+  const over = game.phase === 'over'
   const t = useT()
   const [selected, setSelected] = useState<Card[]>([])
   const [taking, setTaking] = useState<Card[]>([])
@@ -379,7 +380,7 @@ export function Table(props: Props) {
 
       <BottomBar>
         {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
-        <div className="mb-1 min-h-12" role="status">
+        <div className={over ? 'mb-3' : 'mb-1 min-h-12'} role="status">
           {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
           {waiting ? (
             <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
@@ -401,10 +402,11 @@ export function Table(props: Props) {
             </div>
           </div>
         )}
-        {hand && (
+        {/* After the round there is no hand, so the bar is lower and shows more of the table. */}
+        {hand && !over && (
           <div className="mb-1">
             <h2 className="sr-only">{t.play.yourHand}</h2>
-            {/* Keeps the height of a card when the hand is empty at the end of the round. */}
+            {/* Keeps the height of a card when the last one has been played. */}
             <div className="min-h-24 pt-3">
               <Fan width="3.5rem">
                 {hand.map((c) => {
@@ -424,7 +426,7 @@ export function Table(props: Props) {
             </div>
           </div>
         )}
-        <p className="mb-2 min-h-5 text-sm text-bad" role="alert">
+        <p className={`text-sm text-bad ${over ? 'not-empty:mb-2' : 'mb-2 min-h-5'}`} role="alert">
           {problem}
         </p>
         {actions}
