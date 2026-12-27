@@ -7,8 +7,8 @@
     "node": "22"
   },
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=lib/index.js --external:firebase-admin --external:firebase-functions",
-    "watch": "npm run build -- --watch",
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

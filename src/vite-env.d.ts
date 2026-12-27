@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+/** The commit the app was built from, see scripts/commit.mjs. */
+declare const __COMMIT__: string
+
 interface ImportMetaEnv {
   readonly VITE_FIREBASE_API_KEY?: string
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string

@@ -193,6 +193,13 @@ export const en = {
     cardsLabel: 'Final cards, how often each value occurred',
   },
 
+  about: {
+    app: 'App',
+    server: 'Server',
+    unknown: 'unknown',
+    source: 'Source code on GitHub',
+  },
+
   account: {
     title: 'Account',
     notConfigured: 'Sync is not set up in this build. Everything is saved on this device only, and the app works the same otherwise.',

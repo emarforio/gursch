@@ -23,7 +23,14 @@ const lobbyCall = httpsCallable<{ code: string; op: LobbyOp }, LobbyResult>(func
 
 const claimCall = httpsCallable<{ accountToken: string }, { moved: number }>(functions, 'claimGuest')
 
+const versionCall = httpsCallable<void, string>(functions, 'version')
+
 export { playerUid }
+
+/** The commit the server function was built from. */
+export async function serverVersion(): Promise<string> {
+  return (await versionCall()).data
+}
 
 /** Moves the games of the guest who is signed in to the account the token belongs to. */
 export async function claimGuest(accountToken: string): Promise<void> {
