@@ -1,4 +1,4 @@
-import { dealCap, decksOf, MAX_DECKS, maxDeal } from '../../domain/deal'
+import { dealCap, DECK_SIZE, decksOf, MAX_DECKS, maxDeal } from '../../domain/deal'
 import { evaluateFormula, validateFormula } from '../../domain/formula'
 import type { DealRule, SessionConfig } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -40,7 +40,7 @@ export function ConfigEditor({ config, onChange, playerCount, showStartCards }: 
       <div className="flex items-center justify-between gap-3">
         <span>
           {t.config.decks}
-          <span className="block text-sm text-muted">{t.config.decksNote(top, players)}</span>
+          <span className="block text-sm text-muted">{t.config.decksNote(decks, decks * DECK_SIZE)}</span>
         </span>
         <Stepper label={t.config.decks} value={decks} min={1} max={MAX_DECKS} onChange={(v) => onChange({ ...config, decks: v })} />
       </div>
