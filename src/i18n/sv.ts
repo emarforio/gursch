@@ -108,6 +108,9 @@ export const sv: Dictionary = {
   },
 
   config: {
+    decks: 'Kortlekar',
+    decksNote: (cardCount, playerCount) => `Blandas ihop. Högst ${cards(cardCount)} var med ${players(playerCount)}.`,
+    deckCount: (n) => (n === 1 ? '1 kortlek' : `${n} kortlekar`),
     firstRound: 'Kort i första rundan',
     followingRounds: 'Kort i följande rundor',
     dealRule: 'Givregel',

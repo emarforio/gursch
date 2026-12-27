@@ -65,10 +65,10 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
   }
 }
 
-function playRound(players: number, cards: number, seed: number): GameState {
+function playRound(players: number, cards: number, seed: number, decks = 1): GameState {
   const random = seeded(seed)
   const seats = Array.from({ length: players }, (_, i) => `p${i}`)
-  let s = newRound(seats, cards, random)
+  let s = newRound(seats, cards, random, decks)
   for (let steps = 0; s.phase !== 'over'; steps++) {
     if (steps >= 5000) throw new Error('the round does not end')
     const moves = seats.map((id) => [id, randomAction(s, id, random)] as const).filter(([, a]) => a !== null)
@@ -84,7 +84,7 @@ function playRound(players: number, cards: number, seed: number): GameState {
     const offered = s.phase === 'openTake' ? seats.filter((p) => !s.discarding[p]).flatMap((p) => s.open!.offered[p]!) : []
     const all = [...held, ...s.deck, ...s.discard, ...played, ...inTrick, ...offered]
     // Plain checks inside the loop: expect() on every step makes this test several times slower.
-    if (new Set(all).size !== 52 || all.length !== 52) throw new Error(`cards lost or duplicated in ${s.phase}`)
+    if (new Set(all).size !== 52 * decks || all.length !== 52 * decks) throw new Error(`cards lost or duplicated in ${s.phase}`)
     if (JSON.stringify(s.tricks.at(-1) ?? null) !== JSON.stringify(s.lastTrick)) throw new Error('lastTrick is not the last of tricks')
     // During a trade the hands differ while some players have traded and others have not.
     const trading = s.phase === 'firstDiscard' || s.phase === 'openTake'
@@ -102,6 +102,17 @@ function playRound(players: number, cards: number, seed: number): GameState {
 }
 
 describe('random rounds', () => {
+  it('work with several decks mixed together', () => {
+    for (const [players, cards, decks] of [[2, 6, 5], [2, 26, 5], [4, 26, 2], [7, 14, 2], [10, 6, 2], [10, 10, 2], [10, 26, 5]] as const) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = playRound(players, cards, seed * 31, decks)
+        expect(Object.keys(s.result!.scores)).toHaveLength(players)
+        // A foffel is still the largest set.
+        expect(Math.max(...s.tricks.map((t) => t.required))).toBeLessThanOrEqual(4)
+      }
+    }
+  }, 60_000)
+
   it('always finish with a score for everyone', () => {
     let runs = 0
     for (let players = 2; players <= 7; players++) {

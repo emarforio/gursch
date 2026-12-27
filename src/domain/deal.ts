@@ -1,14 +1,24 @@
-import type { DealRule } from './types'
+import type { DealRule, SessionConfig } from './types'
 
 export const DECK_SIZE = 52
 
-export function maxDeal(playerCount: number): number {
-  return Math.floor(DECK_SIZE / playerCount)
+/** Most decks that can be mixed together. Not a rule of the game, only a limit for the settings. */
+export const MAX_DECKS = 5
+
+/** Most cards each, however many decks there are: what two players get from one deck. More is too much to hold or show. */
+export const MAX_HAND = 26
+
+/** How many decks a game is played with. */
+export const decksOf = (config: Pick<SessionConfig, 'decks'>): number => config.decks ?? 1
+
+/** The largest possible deal. `decks` has no default, so that no caller forgets it. */
+export function maxDeal(playerCount: number, decks: number): number {
+  return Math.min(MAX_HAND, Math.floor((DECK_SIZE * decks) / playerCount))
 }
 
 /** Largest deal the rule allows for this many players, never below 1. */
-export function dealCap(rule: DealRule, playerCount: number): number {
-  return Math.max(1, maxDeal(playerCount) - rule.capBelowMax)
+export function dealCap(rule: DealRule, playerCount: number, decks: number): number {
+  return Math.max(1, maxDeal(playerCount, decks) - rule.capBelowMax)
 }
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -16,16 +26,16 @@ function clamp(n: number, lo: number, hi: number): number {
 }
 
 /** Suggested number of cards for the next round, from the previous round's result. */
-export function nextDeal(rule: DealRule, playerCount: number, winnerScore: number, loserScore: number): number {
-  const cap = dealCap(rule, playerCount)
+export function nextDeal(rule: DealRule, playerCount: number, decks: number, winnerScore: number, loserScore: number): number {
+  const cap = dealCap(rule, playerCount, decks)
   const raw =
     rule.mode === 'fixed' ? (rule.fixed ?? cap) : rule.mode === 'loserScore' ? loserScore : loserScore - winnerScore
   return clamp(raw, 1, cap)
 }
 
-/** Deal for the first round, limited by what the deck allows. */
-export function firstDeal(startCards: number, playerCount: number): number {
-  return clamp(startCards, 1, maxDeal(playerCount))
+/** Deal for the first round, limited by what the decks allow. */
+export function firstDeal(startCards: number, playerCount: number, decks: number): number {
+  return clamp(startCards, 1, maxDeal(playerCount, decks))
 }
 
 export type DealHint = 'oneCard' | 'twoCards'

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DECK, isWeakHand, shuffle, sortCards, valueOf } from './cards'
+import { deckOf, isWeakHand, shuffle, sortCards, suitOf, valueOf } from './cards'
 import type { Card } from './cards'
 import { apply, awaiting, fromSeat, GameError, maxOpenTrade, newRound, publicView } from './engine'
 import type { Action, GameState } from './engine'
 import { applyPlay, checkPlay, legalPlays, selectable, startTrick } from './trick'
 import type { Trick } from './trick'
 
-/** A card of the given value; `n` picks the suit so several cards of one value can be made. */
+const DECK = deckOf(1)
+
+/** A card of the given value; `n` picks the suit so several cards of one value can be made. From 4 it is from the next deck. */
 const c = (value: number, n = 0): Card => n * 13 + value - 2
 
 /** A seeded random number generator, so shuffles are repeatable. */
@@ -38,6 +40,13 @@ describe('cards', () => {
     expect(DECK.filter((x) => valueOf(x) === 14)).toHaveLength(4)
   })
 
+  it('has every value and suit once per deck when several are mixed, each its own card', () => {
+    const three = deckOf(3)
+    expect(new Set(three).size).toBe(156)
+    expect(three.filter((x) => valueOf(x) === 14 && suitOf(x) === 1)).toHaveLength(3)
+    expect(Math.max(...three.map(suitOf))).toBe(3)
+  })
+
   it('shuffles without losing cards', () => {
     expect(shuffle(DECK, seeded(1)).sort((a, b) => a - b)).toEqual([...DECK])
   })
@@ -49,6 +58,22 @@ describe('cards', () => {
 
   it('sorts by value', () => {
     expect(sortCards([c(14), c(3, 2), c(3), c(9)]).map(valueOf)).toEqual([3, 3, 9, 14])
+  })
+})
+
+describe('several decks', () => {
+  it('keep a foffel as the largest set, also when starting a trick', () => {
+    const sevens = [0, 1, 2, 3, 4, 5].map((n) => c(7, n))
+    const t = startTrick(seats, 'A')
+    expect(checkPlay(t, 'A', sevens, sevens.slice(0, 4))).toBeNull()
+    expect(checkPlay(t, 'A', sevens, sevens.slice(0, 5))).toBe('overFoffel')
+    expect(Math.max(...legalPlays(t, 'A', sevens).map((p) => p.length))).toBe(4)
+  })
+
+  it('let two cards that look the same be played as a doffel', () => {
+    const twins = [c(7), c(7, 4)]
+    expect(suitOf(twins[0]!)).toBe(suitOf(twins[1]!))
+    expect(checkPlay(startTrick(seats, 'A'), 'A', [...twins, c(9)], twins)).toBeNull()
   })
 })
 

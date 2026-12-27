@@ -4,7 +4,7 @@ Gursch (även Gurch, Gurka) är ett kort sticktagningsspel. En runda är en enda
 
 ## Grunderna
 
-- **Kortlek:** en vanlig kortlek med 52 kort, utan jokrar.
+- **Kortlek:** en vanlig kortlek med 52 kort, utan jokrar. Är ni många, eller vill ni göra korten svårare att förutse, kan ni blanda ihop flera kortlekar.
 - **Kortens värde:** bara valören räknas, färgen spelar ingen roll. 2 är lägst, sedan 3–10, knekt (11), dam (12), kung (13) och ess (14) är högst.
 - **Mål:** att avsluta rundan med ett så lågt kort som möjligt. Den som spelar det lägsta kortet i sista sticket vinner rundan, och den som spelar det högsta kortet förlorar den.
 - **Våra namn på kombinationer:** ett par är en **doffel** (i plural dofflar), ett tretal är en **troffel** (trofflar) och ett fyrtal är en **foffel** (fofflar).
@@ -12,7 +12,7 @@ Gursch (även Gurch, Gurka) är ett kort sticktagningsspel. En runda är en enda
 ## Given
 
 1. Alla får lika många kort. Första rundan är normalt 6 kort var.
-2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över.
+2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över. Med flera kortlekar räknar ni korten i alla: 2 kortlekar och 10 spelare ger också 10 kort var. Ingen får någonsin fler än 26 kort.
 3. Från och med andra rundan beror antalet kort på förra rundan. Det går att ställa in; de två regler vi använder är:
    - **Förlorarens poäng:** dela ut lika många kort som förra förlorarens poäng.
    - **Skillnad:** dela ut skillnaden mellan förra förlorarens och vinnarens poäng, men högst ett kort färre än den största möjliga given, så att det finns några nya kort kvar att byta till sig.
@@ -78,6 +78,7 @@ En spelare som tidigare i samma stick inte klarade ribban har förlorat det stic
 - Den som spelar ut i ett stick får börja med flera kort, så länge alla har samma valör.
 - Spelarna efter måste då spela lika många kort, och varje kort bedöms för sig: varje kort måste antingen vara lika med eller slå ribban, eller vara det lägsta kortet på handen. Du får slå det ena kortet men inte det andra, till exempel en knekt och en 4 mot två sexor.
 - **Bara en kombination höjer ribban.** Att slå en doffel med två olika kort (knekt och 4) ändrar inte vad nästa spelare måste slå. För att höja ribban måste du spela en doffel (eller troffel, foffel) med samma eller högre valör.
+- **En foffel är den största kombinationen.** Med flera kortlekar kan du ha fem eller fler kort av samma värde, men du kan spela högst fyra av dem i ett stick.
 - **En kombination får spelas på ett ensamt kort.** Då höjs både ribban och antalet kort i sticket.
 - **Alla måste ha lika många kort efter varje stick.** En spelare som spelade färre kort än sticket till slut krävde spelar igen när turen kommer tillbaka, och lägger bara så många kort som fattas. Ett sådant påfyllnadskort behöver bara slå ett av korten i kombinationen på bordet.
 
@@ -142,7 +143,7 @@ där `max_score` är förlorarens poäng och `min_score` är vinnarens poäng. I
 
 Appen kan dela ut och sköta spelet när alla spelar på sin egen enhet. En spelare skapar en lobby och skickar länken, och de andra öppnar den och går med. För att skapa en lobby måste man logga in med Google, men alla kan gå med utan konto. Korten delas ut av appens server, så ingens enhet, inte ens den som skapade lobbyn, känner till de andras händer eller leken. Poäng och pengar förs automatiskt.
 
-Om du är inloggad när du spelar finns spelet i din historik efteråt, oavsett vem som skapade lobbyn. Om du spelar utan konto och sedan loggar in på samma enhet följer spelen med. Värden kan ge spelet ett namn, även i efterhand, så att det blir lätt att söka fram i historiken. Bara värden kan ta bort det, och då försvinner det för alla. Värden kan ändra inställningarna för giv och pengar under spelets gång, och ändringarna gäller från nästa runda. Alla får veta vad som har ändrats, och inställningarna som gäller visas med knappen högst upp vid bordet.
+Om du är inloggad när du spelar finns spelet i din historik efteråt, oavsett vem som skapade lobbyn. Om du spelar utan konto och sedan loggar in på samma enhet följer spelen med. Värden kan ge spelet ett namn, även i efterhand, så att det blir lätt att söka fram i historiken. Bara värden kan ta bort det, och då försvinner det för alla. Värden kan ändra inställningarna för giv och pengar, till exempel antalet kortlekar, under spelets gång, och ändringarna gäller från nästa runda. Alla får veta vad som har ändrats, och inställningarna som gäller visas med knappen högst upp vid bordet.
 
 Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när den väntar på dig, till exempel när det är din tur eller när du ska välja ett byte (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
 

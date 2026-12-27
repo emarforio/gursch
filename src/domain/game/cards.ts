@@ -1,10 +1,15 @@
+import { DECK_SIZE } from '../deal'
+
 /**
- * Playing cards. A card is a number from 0 to 51: suit * 13 + (value - 2).
+ * Playing cards. A card is a number: suit * 13 + (value - 2), from 0 to 51 in
+ * the first deck, 52 to 103 in the second, and so on. So every card is its own
+ * number, also when several decks are mixed and two cards look the same.
  * Only the value matters in Gursch; the suit is kept so cards can be told apart and drawn.
  */
 export type Card = number
 
-export const DECK: readonly Card[] = Array.from({ length: 52 }, (_, i) => i)
+/** Every card of this many decks, in order. */
+export const deckOf = (decks: number): Card[] => Array.from({ length: DECK_SIZE * decks }, (_, i) => i)
 
 /** 2 to 14, where 11 is a jack and 14 an ace. */
 export function valueOf(card: Card): number {
@@ -13,7 +18,7 @@ export function valueOf(card: Card): number {
 
 /** 0 spades, 1 hearts, 2 diamonds, 3 clubs. */
 export function suitOf(card: Card): 0 | 1 | 2 | 3 {
-  return Math.floor(card / 13) as 0 | 1 | 2 | 3
+  return Math.floor((card % DECK_SIZE) / 13) as 0 | 1 | 2 | 3
 }
 
 /** Fisher–Yates shuffle into a new array. `random` returns a number in [0, 1). */

@@ -17,6 +17,8 @@ export type DealRule = {
 }
 
 export type SessionConfig = {
+  /** Decks of cards mixed together, 1 to MAX_DECKS. Missing in games from before this could be chosen: one deck. */
+  decks?: number
   startCards: number
   dealRule: DealRule
   formula: string
@@ -70,6 +72,7 @@ export type Session = {
 export const DEFAULT_FORMULA = '(max_score - min_score) * 2'
 
 export const DEFAULT_CONFIG: SessionConfig = {
+  decks: 1,
   startCards: 6,
   dealRule: { mode: 'difference', capBelowMax: 1 },
   formula: DEFAULT_FORMULA,

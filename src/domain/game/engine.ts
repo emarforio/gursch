@@ -1,5 +1,5 @@
 import type { Finish, Scores } from '../types'
-import { allInHand, DECK, isWeakHand, shuffle, valueOf, without } from './cards'
+import { allInHand, deckOf, isWeakHand, shuffle, valueOf, without } from './cards'
 import type { Card } from './cards'
 import { applyPlay, cardsToPlay, checkPlay, startTrick } from './trick'
 import type { PlayProblem, Trick } from './trick'
@@ -180,15 +180,16 @@ function highest(cards: Record<string, Card>, among: string[]): string[] {
  * one makes its holder the leader; ties are broken with extra face-up cards.
  * With one card each the cards are face down and the extra cards decide.
  */
-export function newRound(seats: string[], cardsDealt: number, random: Random): GameState {
+export function newRound(seats: string[], cardsDealt: number, random: Random, decks = 1): GameState {
   if (seats.length < 2) throw new Error('A round needs at least two players')
-  if (cardsDealt < 1 || cardsDealt * seats.length > DECK.length) throw new Error('Cannot deal that many cards')
+  const cards = deckOf(decks)
+  if (cardsDealt < 1 || cardsDealt * seats.length > cards.length) throw new Error('Cannot deal that many cards')
 
   const s: GameState = {
     seats: [...seats],
     cardsDealt,
     phase: 'firstTrade',
-    deck: shuffle(DECK, random),
+    deck: shuffle(cards, random),
     discard: [],
     hands: Object.fromEntries(seats.map((id) => [id, []])),
     faceUp: {},

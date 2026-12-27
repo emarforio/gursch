@@ -1,3 +1,4 @@
+import { MAX_DECKS } from '../domain/deal'
 import { DEFAULT_CONFIG } from '../domain/types'
 import { detached } from '../domain/session'
 import type { DealRule, Player, Round, Session, SessionConfig, SessionPlayer } from '../domain/types'
@@ -61,7 +62,8 @@ function configOf(v: unknown): SessionConfig {
   check(rule.mode === 'fixed' || rule.mode === 'loserScore' || rule.mode === 'difference')
   check(isNumber(rule.capBelowMax) && (rule.fixed === undefined || isNumber(rule.fixed)))
   const dealRule: DealRule = { mode: rule.mode, capBelowMax: rule.capBelowMax, ...(rule.fixed === undefined ? {} : { fixed: rule.fixed }) }
-  return { startCards: v.startCards, dealRule, formula: v.formula }
+  check(v.decks === undefined || (isNumber(v.decks) && Number.isInteger(v.decks) && v.decks >= 1 && v.decks <= MAX_DECKS))
+  return { ...(v.decks === undefined ? {} : { decks: v.decks }), startCards: v.startCards, dealRule, formula: v.formula }
 }
 
 function roundOf(v: unknown): Round {

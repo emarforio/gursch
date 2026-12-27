@@ -28,7 +28,7 @@ export type Trick = {
 
 export type PlayProblem = 'notYourTurn' | 'notInHand' | 'notASet' | 'wrongCount' | 'tooFew' | 'tooMany' | 'setTooLow' | 'between' | 'outCannotRaise' | 'overFoffel'
 
-/** No trick needs more than four cards from each player: a foffel is the largest finish. */
+/** No trick takes more than four cards from each player: a foffel is the largest finish, also with several decks. */
 export const MAX_TRICK_CARDS = 4
 
 export function startTrick(seats: string[], starterId: string): Trick {
@@ -69,7 +69,7 @@ export function checkPlay(trick: Trick, playerId: string, hand: readonly Card[],
   if (cards.length === 0 || !allInHand(hand, cards)) return 'notInHand'
 
   // Starting the trick: one card or a set of the same value.
-  if (trick.required === 0) return sameValue(cards) ? null : 'notASet'
+  if (trick.required === 0) return !sameValue(cards) ? 'notASet' : cards.length > MAX_TRICK_CARDS ? 'overFoffel' : null
 
   const played = trick.plays[playerId]?.length ?? 0
   const short = trick.required - played
@@ -167,7 +167,7 @@ export function legalPlays(trick: Trick, playerId: string, hand: readonly Card[]
     const byValue = new Map<number, Card[]>()
     for (const c of hand) byValue.set(valueOf(c), [...(byValue.get(valueOf(c)) ?? []), c])
     for (const same of byValue.values()) {
-      for (let k = short + 1; k <= same.length; k++) candidates.push(...combinations(same, k))
+      for (let k = short + 1; k <= Math.min(same.length, MAX_TRICK_CARDS - played); k++) candidates.push(...combinations(same, k))
     }
   }
   return candidates.filter((cards) => checkPlay(trick, playerId, hand, cards) === null)

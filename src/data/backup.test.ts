@@ -53,6 +53,16 @@ describe('backup', () => {
     expect(parseBackup(exportBackup(data))).toEqual({ ...data, sessions: [{ ...rest, shared: false }] })
   })
 
+  it('keeps the number of decks, and accepts a file without one', () => {
+    const file = exported()
+    file.sessions[0].config.decks = 3
+    expect(parse(file)).toMatchObject({ sessions: [{ config: { decks: 3 } }] })
+    delete file.sessions[0].config.decks
+    expect(parse(file)).toMatchObject({ sessions: [{ id: 's1' }] })
+    file.sessions[0].config.decks = 0
+    expect(parse(file)).toBe('damaged')
+  })
+
   it('names the file after the date', () => {
     expect(backupFileName(Date.UTC(2026, 10, 12, 9))).toBe('gursch-2026-11-12.json')
   })

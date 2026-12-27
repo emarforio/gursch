@@ -4,7 +4,7 @@ Gursch (also Gurch, Gurka) is a short trick-based card game. One round is a sing
 
 ## Basics
 
-- **Deck:** a standard 52-card deck, no jokers.
+- **Deck:** a standard 52-card deck, no jokers. With many players, or to make the cards harder to predict, you can mix several decks together.
 - **Card values:** only the value matters, suits are ignored. 2 is lowest, then 3–10, jack (11), queen (12), king (13) and ace (14) is highest.
 - **Goal:** finish the round holding as low a card as possible. The player who plays the lowest card in the last trick wins the round, and the player who plays the highest card loses it.
 - **Our names for sets:** a pair is a **doffel** (plural dofflar), three of a kind is a **troffel** (trofflar), four of a kind is a **foffel** (fofflar).
@@ -12,7 +12,7 @@ Gursch (also Gurch, Gurka) is a short trick-based card game. One round is a sing
 ## Dealing
 
 1. Everyone gets the same number of cards. The first round is normally 6 cards each.
-2. The largest possible deal is 52 divided by the number of players, rounded down. With 5 players that is 10 cards each, with 2 cards left over.
+2. The largest possible deal is 52 divided by the number of players, rounded down. With 5 players that is 10 cards each, with 2 cards left over. With several decks, count the cards in all of them: 2 decks and 10 players also make 10 cards each. Nobody is ever dealt more than 26 cards.
 3. From the second round on, the number of cards depends on the previous round. This is configurable; the two rules we use are:
    - **Loser's score:** deal as many cards as the previous loser's score.
    - **Difference:** deal the difference between the previous loser's and winner's scores, capped at one less than the largest possible deal so some fresh cards are left to trade with.
@@ -78,6 +78,7 @@ A player who failed to beat the bar earlier in the same trick has lost that tric
 - Whoever starts a trick may start with several cards, as long as they all have the same value.
 - The players after them must then play that many cards, and each card is judged on its own: every card must either match or beat the bar, or be the lowest card in the hand. You may beat one card and not the other, for example a jack and a 4 against two sixes.
 - **Only a set raises the bar.** Beating a doffel with two different cards (jack and 4) does not change what the next player has to beat. To raise the bar you must play a doffel (or troffel, foffel) of equal or higher value.
+- **A foffel is the largest set.** With several decks you can hold five or more cards of the same value, but you can play at most four of them in one trick.
 - **A set may be played on a single card.** This raises both the bar and the number of cards for the trick.
 - **Everyone must have the same number of cards after each trick.** A player who played fewer cards than the trick ended up requiring plays again when the turn comes back to them, adding only as many cards as they are short. Such a top-up card only needs to beat one card of the set on the table.
 
@@ -142,7 +143,7 @@ where `max_score` is the loser's score and `min_score` is the winner's score. So
 
 The app can deal and run the game when everyone plays on their own device. One player creates a lobby and sends the link; the others open it and join. Creating a lobby needs a Google sign-in, but anyone can join without an account. The cards are dealt by the app's server, so nobody's device, not even the creator's, knows the other hands or the deck. Scores and money are kept automatically.
 
-If you are signed in when you play, the game is in your history afterwards, whoever created the lobby. If you play without an account and then sign in on the same device, your games come with you. The host can give the game a name, also afterwards, which makes it easy to search for in the history. Only the host can delete it, and then it is gone for everyone. The host can change the deal and money settings during the game, and the changes apply from the next round. Everyone is told what has changed, and the settings in use can be seen with the button at the top of the table.
+If you are signed in when you play, the game is in your history afterwards, whoever created the lobby. If you play without an account and then sign in on the same device, your games come with you. The host can give the game a name, also afterwards, which makes it easy to search for in the history. Only the host can delete it, and then it is gone for everyone. The host can change the deal and money settings, such as the number of decks, during the game, and the changes apply from the next round. Everyone is told what has changed, and the settings in use can be seen with the button at the top of the table.
 
 Everyone picks an avatar when they join. The player whose turn it is is marked on the table, and the app pings whenever it is waiting for you, such as on your turn or when there is a trade to choose (sound can be turned off at the top of the table). The player who starts chooses the first trade by picking the cards they want to trade: everyone then trades as many. Cards you got in a trade are marked as new until the next step of the game, and only the cards you are allowed to play can be picked.
 

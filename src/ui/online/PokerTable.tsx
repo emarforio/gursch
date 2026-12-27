@@ -381,12 +381,12 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
  */
 function Piles({ deck, discard }: { deck: number; discard: number }) {
   const t = useT()
-  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
+  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge font-bold text-felt-text ring-2 ring-card'
   const empty = 'h-8 w-6.5 rounded-md border-2 border-dashed border-felt-text/40'
   const pile = (count: number, label: string, tilt: string) => (
     <span className="flex flex-col items-center gap-0.5" role="img" aria-label={`${label}: ${t.common.cards(count)}`}>
       {count > 0 ? (
-        <span className={`${back} ${tilt} shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)]`}>{count}</span>
+        <span className={`${back} ${count > 99 ? 'text-[10px]' : 'text-xs'} ${tilt} shadow-[2px_2px_0_var(--felt-edge),4px_4px_0_rgba(0,0,0,0.25)]`}>{count}</span>
       ) : (
         <span className={empty} />
       )}

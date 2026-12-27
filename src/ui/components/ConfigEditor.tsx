@@ -1,4 +1,4 @@
-import { dealCap, maxDeal } from '../../domain/deal'
+import { dealCap, decksOf, MAX_DECKS, maxDeal } from '../../domain/deal'
 import { evaluateFormula, validateFormula } from '../../domain/formula'
 import type { DealRule, SessionConfig } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -19,7 +19,8 @@ type Props = {
 export function ConfigEditor({ config, onChange, playerCount, showStartCards }: Props) {
   const t = useT()
   const players = Math.max(playerCount, 2)
-  const top = maxDeal(players)
+  const decks = decksOf(config)
+  const top = maxDeal(players, decks)
   const rule = config.dealRule
   const setRule = (patch: Partial<DealRule>) => onChange({ ...config, dealRule: { ...rule, ...patch } })
   const problem = validateFormula(config.formula)
@@ -36,6 +37,14 @@ export function ConfigEditor({ config, onChange, playerCount, showStartCards }: 
 
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <span>
+          {t.config.decks}
+          <span className="block text-sm text-muted">{t.config.decksNote(top, players)}</span>
+        </span>
+        <Stepper label={t.config.decks} value={decks} min={1} max={MAX_DECKS} onChange={(v) => onChange({ ...config, decks: v })} />
+      </div>
+
       {showStartCards && (
         <div className="flex items-center justify-between gap-3">
           <span>{t.config.firstRound}</span>
@@ -89,7 +98,7 @@ export function ConfigEditor({ config, onChange, playerCount, showStartCards }: 
             <span>
               {t.config.keepOneBelow}
               <span className="block text-sm text-muted">
-                {t.config.atMost(dealCap(rule, players), players)}
+                {t.config.atMost(dealCap(rule, players, decks), players)}
               </span>
             </span>
           </label>

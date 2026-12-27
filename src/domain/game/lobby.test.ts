@@ -173,6 +173,28 @@ describe('a lobby', () => {
     expect(db.lobby.session!.config.formula).toBe(DEFAULT_CONFIG.formula)
   })
 
+  it('is played with as many decks as the host chooses, from the next round', () => {
+    const { db, run } = table()
+    const cards = () => db.lobby.game!.cardsLeft + Object.values(db.lobby.game!.handSizes).reduce((a, b) => a + b, 0)
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    run('host', { op: 'config', config: { ...DEFAULT_CONFIG, decks: 3 } })
+    run('host', { op: 'start' })
+    expect(cards()).toBe(156)
+    run('host', { op: 'config', config: DEFAULT_CONFIG })
+    expect(db.lobby.session!.config.decks).toBe(3)
+    playRound(db, run)
+    run('bo', { op: 'next', round: 1 })
+    expect(cards()).toBe(52)
+  })
+
+  it('takes one to five decks, and settings from before there was a choice', () => {
+    const { decks: _decks, ...old } = DEFAULT_CONFIG
+    const config = (decks: unknown) => parseOp({ op: 'config', config: { ...old, decks } })
+    expect(parseOp({ op: 'config', config: old })).not.toBeNull()
+    expect(config(5)).not.toBeNull()
+    for (const bad of [0, 6, 1.5, '2', null]) expect(config(bad)).toBeNull()
+  })
+
   it('can be named by the host until it starts, and passes the name on', () => {
     const { db, run, problem } = table()
     run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
@@ -216,7 +238,7 @@ describe('requests from devices', () => {
     expect(parseOp({ op: 'join', name: 'x'.repeat(MAX_NAME + 1), emoji: EMOJIS[0] })).toBeNull()
     expect(parseOp({ op: 'join', name: 'Quiztopher Columbus', emoji: EMOJIS[0] })).not.toBeNull()
     expect(parseOp({ op: 'join', name: 'Bo', emoji: 'x' })).toBeNull()
-    expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 60] } })).toBeNull()
+    expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 260] } })).toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 4] } })).not.toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'cheat' } })).toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'veto' } })).toEqual({ op: 'act', action: { type: 'veto' } })

@@ -115,6 +115,9 @@ export const en = {
   },
 
   config: {
+    decks: 'Decks of cards',
+    decksNote: (cardCount: number, playerCount: number) => `Mixed together. At most ${cards(cardCount)} each with ${players(playerCount)}.`,
+    deckCount: (n: number) => (n === 1 ? '1 deck' : `${n} decks`),
     firstRound: 'Cards in the first round',
     followingRounds: 'Cards in the following rounds',
     dealRule: 'Deal rule',

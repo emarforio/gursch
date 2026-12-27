@@ -90,6 +90,7 @@ type DealRule = {
 }
 
 type SessionConfig = {
+  decks?: number          // decks mixed together, 1 to 5 (`MAX_DECKS`); missing means 1
   startCards: number      // default 6
   dealRule: DealRule      // default: difference, capBelowMax 1
   formula: string         // default "(max_score - min_score) * 2"
@@ -163,7 +164,9 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 
 ### Next deal
 
-- `maxDeal = floor(52 / playerCount)`
+- `maxDeal = min(26, floor(52 * decks / playerCount))`. Several decks (2026-12-27) are a setting next to the deal rule, for table games and online, and can be changed for the rounds to come. The limit of 5 decks is Erik's, only to keep the settings simple. The limit of 26 cards each (`MAX_HAND`) is what two players get from one deck; without it two players could be dealt 130.
+- With several decks a hand can hold more than four cards of a value. A foffel is still the largest set: no more than four can be played in a trick (`MAX_TRICK_CARDS`).
+- A card is a number, counting on from one deck to the next, so two cards that look the same are still told apart (`cards.ts`).
 - `loserScore` mode: previous loser's score. `difference` mode: loser's score minus winner's score.
 - Clamp to `1 .. maxDeal - capBelowMax`.
 - The result is a suggestion shown after each round. The user can change it with a stepper before the next round.
