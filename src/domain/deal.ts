@@ -5,16 +5,16 @@ export const DECK_SIZE = 52
 /** Most decks that can be mixed together. Not a rule of the game, only a limit for the settings. */
 export const MAX_DECKS = 5
 
-/** Most cards each, however many decks there are: what two players get from one deck. More is too much to hold or show. */
-export const MAX_HAND = 26
-
 /** How many decks a game is played with. */
 export const decksOf = (config: Pick<SessionConfig, 'decks'>): number => config.decks ?? 1
 
 /** The largest possible deal. `decks` has no default, so that no caller forgets it. */
 export function maxDeal(playerCount: number, decks: number): number {
-  return Math.min(MAX_HAND, Math.floor((DECK_SIZE * decks) / playerCount))
+  return Math.floor((DECK_SIZE * decks) / playerCount)
 }
+
+/** The largest deal there can ever be: two players with the most decks. */
+export const MAX_DEAL = maxDeal(2, MAX_DECKS)
 
 /** Largest deal the rule allows for this many players, never below 1. */
 export function dealCap(rule: DealRule, playerCount: number, decks: number): number {

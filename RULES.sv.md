@@ -12,7 +12,7 @@ Gursch (även Gurch, Gurka) är ett kort sticktagningsspel. En runda är en enda
 ## Given
 
 1. Alla får lika många kort. Första rundan är normalt 6 kort var.
-2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över. Med flera kortlekar räknar ni korten i alla: 2 kortlekar och 10 spelare ger också 10 kort var. Ingen får någonsin fler än 26 kort.
+2. Den största möjliga given är 52 delat med antalet spelare, avrundat nedåt. Med 5 spelare blir det 10 kort var, med 2 kort över. Med flera kortlekar räknar ni korten i alla: 2 kortlekar och 10 spelare ger också 10 kort var.
 3. Från och med andra rundan beror antalet kort på förra rundan. Det går att ställa in; de två regler vi använder är:
    - **Förlorarens poäng:** dela ut lika många kort som förra förlorarens poäng.
    - **Skillnad:** dela ut skillnaden mellan förra förlorarens och vinnarens poäng, men högst ett kort färre än den största möjliga given, så att det finns några nya kort kvar att byta till sig.

@@ -63,11 +63,13 @@ describe('deal', () => {
     expect(maxDeal(2, 1)).toBe(26)
   })
 
-  it('allows larger deals with more decks, up to 26 cards each', () => {
+  it('allows larger deals with more decks, all the cards divided by the players', () => {
     expect(maxDeal(10, 1)).toBe(5)
     expect(maxDeal(10, 2)).toBe(10)
     expect(maxDeal(5, 2)).toBe(20)
-    expect(maxDeal(2, 5)).toBe(26)
+    expect(maxDeal(2, 2)).toBe(52)
+    expect(maxDeal(2, 5)).toBe(130)
+    expect(dealCap({ mode: 'difference', capBelowMax: 1 }, 2, 2)).toBe(51)
     expect(dealCap({ mode: 'difference', capBelowMax: 1 }, 10, 2)).toBe(9)
     expect(nextDeal({ mode: 'loserScore', capBelowMax: 0 }, 6, 2, 2, 14)).toBe(14)
     expect(decksOf({})).toBe(1)

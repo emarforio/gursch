@@ -185,7 +185,7 @@ export function Table(props: Props) {
         actions = suggesting ? (
           <div>
             <p className="mb-2 text-sm text-muted">{t.play.openHowMany}</p>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid max-h-60 grid-cols-7 gap-1.5 overflow-y-auto">
               {/* Each number of cards can be suggested once until a trade is made. */}
               {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
                 const done = (game.suggested ?? []).includes(n)
@@ -407,7 +407,7 @@ export function Table(props: Props) {
           <div className="mb-1">
             <h2 className="sr-only">{t.play.yourHand}</h2>
             {/* Keeps the height of a card when the last one has been played. */}
-            <div className="min-h-24 pt-3">
+            <div className="min-h-25.5 pt-3">
               <Fan width="3.5rem">
                 {hand.map((c) => {
                   const picked = selected.includes(c)

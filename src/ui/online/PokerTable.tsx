@@ -143,6 +143,14 @@ function overlap(size: CardSize, before: string): string {
   return wide ? '-ml-2.5' : '-ml-3.5'
 }
 
+/** Many cards, as in a large open trade, lie closer together so that the row is never wider than this part of the table. */
+const ROW = '42cqw'
+function squeeze(size: CardSize, count: number): CSSProperties | undefined {
+  if (count <= 6) return undefined
+  const card = size === 'sm' ? '2.25rem' : '1.625rem'
+  return { marginLeft: `min(-0.875rem, calc((${ROW} - ${card}) / ${count - 1} - ${card}))` }
+}
+
 const fromMiddle = ([x, y]: Point): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
 
 /** Whether the table is wider than on a phone, so that more large cards fit. */
@@ -336,7 +344,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                         <span
                           key={c}
                           className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
-                          style={slideFrom(place, id === me)}
+                          style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length) : undefined) }}
                         >
                           <CardFace card={c} size={size} />
                         </span>

@@ -12,7 +12,7 @@ Gursch (also Gurch, Gurka) is a short trick-based card game. One round is a sing
 ## Dealing
 
 1. Everyone gets the same number of cards. The first round is normally 6 cards each.
-2. The largest possible deal is 52 divided by the number of players, rounded down. With 5 players that is 10 cards each, with 2 cards left over. With several decks, count the cards in all of them: 2 decks and 10 players also make 10 cards each. Nobody is ever dealt more than 26 cards.
+2. The largest possible deal is 52 divided by the number of players, rounded down. With 5 players that is 10 cards each, with 2 cards left over. With several decks, count the cards in all of them: 2 decks and 10 players also make 10 cards each.
 3. From the second round on, the number of cards depends on the previous round. This is configurable; the two rules we use are:
    - **Loser's score:** deal as many cards as the previous loser's score.
    - **Difference:** deal the difference between the previous loser's and winner's scores, capped at one less than the largest possible deal so some fresh cards are left to trade with.

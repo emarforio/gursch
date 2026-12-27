@@ -193,6 +193,9 @@ describe('a lobby', () => {
     expect(parseOp({ op: 'config', config: old })).not.toBeNull()
     expect(config(5)).not.toBeNull()
     for (const bad of [0, 6, 1.5, '2', null]) expect(config(bad)).toBeNull()
+    // Two players with five decks can get 130 cards each.
+    expect(parseOp({ op: 'config', config: { ...DEFAULT_CONFIG, decks: 5, startCards: 130 } })).not.toBeNull()
+    expect(parseOp({ op: 'config', config: { ...DEFAULT_CONFIG, decks: 5, startCards: 131 } })).toBeNull()
   })
 
   it('can be named by the host until it starts, and passes the name on', () => {

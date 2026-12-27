@@ -3,7 +3,7 @@ import { isWeakHand, sortCards, valueOf } from './cards'
 import type { Card } from './cards'
 import { apply, maxOpenTrade, newRound } from './engine'
 import type { Action, GameState } from './engine'
-import { cardsToPlay, checkPlay, legalPlays } from './trick'
+import { cardsToPlay, checkPlay, legalPlays, selectable } from './trick'
 
 function seeded(seed: number): () => number {
   let x = seed
@@ -56,6 +56,12 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       // The lowest cards are always allowed, so a player can never be stuck.
       if (legal.length === 0) throw new Error(`${id} has no legal play`)
       // Every play found is also one the hand can select, so the UI never hides a legal card.
+      // Listing every combination takes too long for a large hand, so there it is what the hand lets a player pick.
+      if (hand.length > 26) {
+        const play = pick(legal, random)
+        if (!play.every((c, i) => selectable(trick, id, hand, play.slice(0, i)).has(c))) throw new Error('selectable missed a play')
+        return { type: 'play', cards: play }
+      }
       const listed = legalPlays(trick, id, hand).map((p) => [...p].sort((a, b) => a - b).join())
       for (const p of legal) if (!listed.includes([...p].sort((a, b) => a - b).join())) throw new Error('legalPlays missed a play')
       return { type: 'play', cards: pick(legal, random) }
@@ -103,8 +109,8 @@ function playRound(players: number, cards: number, seed: number, decks = 1): Gam
 
 describe('random rounds', () => {
   it('work with several decks mixed together', () => {
-    for (const [players, cards, decks] of [[2, 6, 5], [2, 26, 5], [4, 26, 2], [7, 14, 2], [10, 6, 2], [10, 10, 2], [10, 26, 5]] as const) {
-      for (let seed = 1; seed <= 6; seed++) {
+    for (const [players, cards, decks] of [[2, 6, 5], [2, 26, 5], [4, 26, 2], [7, 14, 2], [10, 6, 2], [10, 10, 2], [10, 26, 5], [3, 52, 3], [2, 130, 5]] as const) {
+      for (let seed = 1; seed <= (cards > 26 ? 1 : 6); seed++) {
         const s = playRound(players, cards, seed * 31, decks)
         expect(Object.keys(s.result!.scores)).toHaveLength(players)
         // A foffel is still the largest set.

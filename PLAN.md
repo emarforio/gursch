@@ -164,7 +164,7 @@ One versioned key per collection: `gursch.v1.players`, `gursch.v1.sessions`, `gu
 
 ### Next deal
 
-- `maxDeal = min(26, floor(52 * decks / playerCount))`. Several decks (2026-12-27) are a setting next to the deal rule, for table games and online, and can be changed for the rounds to come. The limit of 5 decks is Erik's, only to keep the settings simple. The limit of 26 cards each (`MAX_HAND`) is what two players get from one deck; without it two players could be dealt 130.
+- `maxDeal = floor(52 * decks / playerCount)`. Several decks (2026-12-27) are a setting next to the deal rule, for table games and online, and can be changed for the rounds to come. The limit of 5 decks is Erik's, only to keep the settings simple. There is no other limit on the deal (Erik), so two players with 5 decks can get 130 cards each. A hand too large to overlap readably scrolls sideways (`Fan`).
 - With several decks a hand can hold more than four cards of a value. A foffel is still the largest set: no more than four can be played in a trick (`MAX_TRICK_CARDS`).
 - A card is a number, counting on from one deck to the next, so two cards that look the same are still told apart (`cards.ts`).
 - `loserScore` mode: previous loser's score. `difference` mode: loser's score minus winner's score.
@@ -333,7 +333,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 - A card is a number 0–51; only its value counts. Suits are shown so cards look like cards.
 - `engine.ts` is one round as a state machine with the phases `firstTrade`, `firstDiscard`, `openTrade`, `openVote`, `openTake`, `play`, `over`. `apply(state, player, action, random)` returns the next state or throws a `GameError` with a problem code. `publicView` strips the hands, the new cards (`fresh`), the deck and the secret choices. `tricks` keeps every finished trick of the round, so players can look back at what was played. `lastOpen` keeps the open trade just made (the cards dealt face up and the ones each player took), which everyone saw, until the next open trade is suggested or play starts. `awaiting` lists the players the game is waiting for in any phase. `publicView` also gives the sizes of the deck and the discard pile; the discard pile is only shuffled into a new deck when the deck runs out. A game stored by an older version is filled in by `upgrade` before an action is applied.
 - Trades are made as eagerly as possible (2026-12-01, Erik): in the first trade a player's cards go on the discard pile as soon as they pick them, and new cards are dealt in seat order from the starter to each player who has thrown once everyone before them has been dealt (`dealt` lists who has). In an open trade each player's trade is made as soon as they pick, and what they took (`open.taken`) is public at once.
-- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`, and `legalPlays` and `selectable`, which the hand uses so only cards that can be part of an allowed play can be picked.
+- `trick.ts` holds the trick rules: `checkPlay` and `applyPlay`, and `legalPlays` and `selectable`, which the hand uses so only cards that can be part of an allowed play can be picked (it goes by value, as trying every combination would hang with a large hand).
 - The next deal and the money use the same domain code as the scorekeeper (`currentDeal`, `resolveRound`, `roundAmount`).
 
 ### The table

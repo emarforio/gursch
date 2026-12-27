@@ -154,7 +154,11 @@ function combinations(cards: readonly Card[], k: number): Card[][] {
   return out
 }
 
-/** Every play the rules allow this player right now. Empty when it is not their turn. */
+/**
+ * Every play the rules allow this player right now. Empty when it is not their
+ * turn. Lists every combination of cards, which is far too many for a large
+ * hand, so the app uses `selectable`. The tests check that one against this.
+ */
 export function legalPlays(trick: Trick, playerId: string, hand: readonly Card[]): Card[][] {
   if (trick.turnId !== playerId || hand.length === 0) return []
   const candidates: Card[][] = []
@@ -174,14 +178,41 @@ export function legalPlays(trick: Trick, playerId: string, hand: readonly Card[]
 }
 
 /**
+ * One example of every allowed play that differs in its values. Cards of the
+ * same value are interchangeable, so this stays small however large the hand is.
+ */
+function playsByValue(trick: Trick, playerId: string, hand: readonly Card[]): Card[][] {
+  if (trick.turnId !== playerId || hand.length === 0) return []
+  const byValue = new Map<number, Card[]>()
+  for (const c of hand) byValue.set(valueOf(c), [...(byValue.get(valueOf(c)) ?? []), c])
+  // One more of each value than can be played is enough to know what would be kept back, and quicker to check.
+  const groups = [...byValue.values()].map((same) => same.slice(0, MAX_TRICK_CARDS + 1))
+  const few = groups.flat()
+  const short = Math.min(cardsToPlay(trick, playerId), hand.length)
+  const candidates: Card[][] = []
+  // Exactly the cards needed: some number of cards of each value.
+  const pick = (group: number, chosen: Card[]) => {
+    if (chosen.length === short) return void candidates.push(chosen)
+    if (group === groups.length) return
+    const same = groups[group]!
+    for (let k = 0; k <= Math.min(same.length, short - chosen.length); k++) pick(group + 1, [...chosen, ...same.slice(0, k)])
+  }
+  pick(0, [])
+  // Larger sets, which raise the count. checkPlay knows who may.
+  for (const same of groups) for (let k = short + 1; k <= Math.min(same.length, MAX_TRICK_CARDS); k++) candidates.push(same.slice(0, k))
+  return candidates.filter((cards) => checkPlay(trick, playerId, few, cards) === null)
+}
+
+/**
  * The cards that can be added to `selected` so that it is still part of a
  * play the rules allow. Cards already selected are not included.
  */
 export function selectable(trick: Trick, playerId: string, hand: readonly Card[], selected: readonly Card[]): Set<Card> {
-  const out = new Set<Card>()
-  for (const play of legalPlays(trick, playerId, hand)) {
-    if (!selected.every((c) => play.includes(c))) continue
-    for (const c of play) if (!selected.includes(c)) out.add(c)
+  const count = (cards: readonly Card[], value: number) => cards.filter((c) => valueOf(c) === value).length
+  const values = new Set<number>()
+  for (const play of playsByValue(trick, playerId, hand)) {
+    if (!selected.every((c) => count(play, valueOf(c)) >= count(selected, valueOf(c)))) continue
+    for (const c of play) if (count(play, valueOf(c)) > count(selected, valueOf(c))) values.add(valueOf(c))
   }
-  return out
+  return new Set(hand.filter((c) => values.has(valueOf(c)) && !selected.includes(c)))
 }

@@ -1,4 +1,4 @@
-import { DECK_SIZE, decksOf, MAX_DECKS, maxDeal } from '../deal'
+import { DECK_SIZE, decksOf, MAX_DEAL, MAX_DECKS, maxDeal } from '../deal'
 import { validateFormula } from '../formula'
 import { roundAmount } from '../ledger'
 import { needsLastTrickLeader, resolveRound } from '../scoring'
@@ -102,7 +102,7 @@ export type Change = { lobby: Lobby; state: GameState | null; hands: Record<stri
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isInt = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
-const isCards = (v: unknown): v is Card[] => Array.isArray(v) && v.length <= DECK_SIZE && v.every((c) => isInt(c, 0, DECK_SIZE * MAX_DECKS - 1))
+const isCards = (v: unknown): v is Card[] => Array.isArray(v) && v.length <= MAX_DEAL && v.every((c) => isInt(c, 0, DECK_SIZE * MAX_DECKS - 1))
 
 export function cleanName(v: unknown): string | null {
   if (typeof v !== 'string') return null
@@ -125,9 +125,9 @@ export function isConfig(v: unknown): v is SessionConfig {
   return (
     // Left out by an app from before there could be several.
     (v.decks === undefined || isInt(v.decks, 1, MAX_DECKS)) &&
-    isInt(v.startCards, 1, 52) &&
+    isInt(v.startCards, 1, MAX_DEAL) &&
     (rule.mode === 'fixed' || rule.mode === 'loserScore' || rule.mode === 'difference') &&
-    (rule.fixed === undefined || isInt(rule.fixed, 1, 52)) &&
+    (rule.fixed === undefined || isInt(rule.fixed, 1, MAX_DEAL)) &&
     isInt(rule.capBelowMax, 0, 1) &&
     typeof v.formula === 'string' &&
     v.formula.length <= MAX_FORMULA &&
@@ -143,7 +143,7 @@ export function isAction(v: unknown): v is Action {
     case 'veto':
       return true
     case 'propose':
-      return isInt(v.count, 0, 52)
+      return isInt(v.count, 0, MAX_DEAL)
     case 'chooseTrade':
     case 'discard':
     case 'play':

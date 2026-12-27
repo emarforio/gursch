@@ -61,6 +61,35 @@ describe('cards', () => {
   })
 })
 
+describe('selectable', () => {
+  it('finds the same cards as trying every combination', () => {
+    const random = seeded(11)
+    const deck = deckOf(2)
+    for (let n = 0; n < 150; n++) {
+      const dealt = shuffle(deck, random)
+      const first = dealt[0]!
+      const set = deck.filter((x) => valueOf(x) === valueOf(first)).slice(0, 1 + (n % 4))
+      const hand = dealt.filter((x) => !set.includes(x)).slice(0, 9)
+      const t = applyPlay(startTrick(seats, 'A'), seats, 'A', set)
+      const plays = legalPlays(t, 'B', hand)
+      const some = plays[Math.floor(random() * plays.length)]!
+      for (const picked of [[], some.slice(0, 1), some.slice(0, 2)]) {
+        const expected = new Set(plays.filter((p) => picked.every((x) => p.includes(x))).flat().filter((x) => !picked.includes(x)))
+        expect(selectable(t, 'B', hand, picked)).toEqual(expected)
+      }
+    }
+  })
+
+  it('is quick with the largest hand there can be', () => {
+    const hand = shuffle(deckOf(5), seeded(5)).slice(0, 130)
+    const twos = [c(2), c(2, 1), c(2, 2), c(2, 3)]
+    const t = applyPlay(startTrick(seats, 'A'), seats, 'A', twos)
+    const start = Date.now()
+    expect(selectable(t, 'B', hand, []).size).toBe(130)
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+})
+
 describe('several decks', () => {
   it('keep a foffel as the largest set, also when starting a trick', () => {
     const sevens = [0, 1, 2, 3, 4, 5].map((n) => c(7, n))
