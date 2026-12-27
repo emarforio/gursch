@@ -48,7 +48,7 @@ export const en = {
   },
 
   nav: {
-    game: 'Game',
+    game: 'Keep score',
     history: 'History',
     stats: 'Stats',
     players: 'Players',
@@ -64,7 +64,7 @@ export const en = {
   },
 
   home: {
-    tagline: 'Keep score, track who owes whom, and work out the next deal.',
+    tagline: 'Track who owes whom, and work out the next deal.',
     newSession: 'New session',
     recent: 'Recent sessions',
     playOnline: 'Play online',

@@ -18,7 +18,7 @@ export function HomePage() {
   const recent = [...sessions].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3)
   return (
     <section className="flex flex-1 flex-col">
-      <h1 className="text-2xl font-bold">Gursch</h1>
+      <h1 className="text-2xl font-bold">{t.nav.game}</h1>
       <p className="mt-2 text-muted">{t.home.tagline}</p>
       {recent.length > 0 && (
         <>
