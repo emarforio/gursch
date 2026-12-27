@@ -9,6 +9,7 @@ import type { LanguageChoice } from '../../i18n'
 import { Button } from '../components/Button'
 import { ConfirmButton, Segmented } from '../components/Controls'
 import { Profile } from '../components/Profile'
+import { Version } from '../components/Version'
 import { SignInButton } from '../components/SignInButton'
 import { Flag } from '../components/Flag'
 import { Icon } from '../components/Icon'
@@ -163,6 +164,7 @@ export function SettingsPage() {
       <Backup />
       {firebaseConfigured && <DeleteAccount />}
       {!user && <ClearDevice />}
+      <Version />
     </section>
   )
 }

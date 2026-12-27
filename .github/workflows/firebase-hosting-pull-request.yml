@@ -28,6 +28,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+        env:
+          # Shown on the Settings page. What is checked out here is a temporary merge into main.
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

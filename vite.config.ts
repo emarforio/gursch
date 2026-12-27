@@ -2,8 +2,11 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { commit } from './scripts/commit.mjs'
 
 export default defineConfig({
+  // Shown at the bottom of the Settings page.
+  define: { __COMMIT__: JSON.stringify(commit()) },
   plugins: [
     react(),
     tailwindcss(),

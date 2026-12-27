@@ -186,6 +186,13 @@ export const sv: Dictionary = {
     cardsLabel: 'Slutkort, hur ofta varje valör förekom',
   },
 
+  about: {
+    app: 'App',
+    server: 'Server',
+    unknown: 'okänd',
+    source: 'Källkod på GitHub',
+  },
+
   account: {
     title: 'Konto',
     notConfigured:

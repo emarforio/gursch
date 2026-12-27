@@ -17,6 +17,9 @@ import { CODE_CHARS, CODE_LENGTH, REGION } from '../../src/domain/game/online'
 import type { LobbyResult } from '../../src/domain/game/online'
 import type { Session } from '../../src/domain/types'
 
+/** The commit this was built from, filled in by build.mjs. */
+declare const __COMMIT__: string
+
 setGlobalOptions({ region: REGION, maxInstances: 10 })
 initializeApp()
 const db = getFirestore()
@@ -45,6 +48,9 @@ const emoteRef = (code: string, uid: string) => db.doc(`lobbies/${code}/emotes/$
 const sessionRef = (id: string) => db.doc(`sessions/${id}`)
 
 const refuse = (problem: LobbyProblem): LobbyResult => ({ ok: false, problem })
+
+/** Which build is deployed, shown on the app's Settings page. No sign-in needed: the source is public. */
+export const version = onCall((): string => __COMMIT__)
 
 /** Creates a lobby with the caller as host. Only players signed in with an account can host. */
 export const createLobby = onCall(async (request): Promise<LobbyResult> => {
