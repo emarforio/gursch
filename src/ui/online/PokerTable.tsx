@@ -1,25 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { sortCards } from '../../domain/game/cards'
+import type { CSSProperties, RefObject } from 'react'
+import { sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
+import type { Play } from '../../domain/game/playback'
 import type { Trick } from '../../domain/game/trick'
 import { resolveRound } from '../../domain/scoring'
 import { sessionTotals } from '../../domain/session'
 import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
 import type { Dictionary } from '../../i18n'
-import { Felt, onEllipse as at, seatAngle } from '../components/Felt'
+import { Felt, seatAngle } from '../components/Felt'
 import { Icon } from '../components/Icon'
 import { fmtSigned } from '../format'
 import { CardFace, CardTag } from './CardFace'
 import { EmoteBubbles, EmoteTray, useEmotes } from './Emotes'
+import { SetEffects, useSetEffects } from './SetEffects'
 import type { CardSize } from './CardFace'
 
 type Props = {
   /** The lobby, whose emotes are shown. */
   code: string
   game: PublicGame
+  /** The cards being played right now, which slide in from the player. */
+  placed: Play | null
   /** The scores so far, for each player's balance. */
   session: Session | null
   /** This player's id when seated, so they sit at the bottom. Null for someone watching. */
@@ -64,6 +69,106 @@ function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[]
   if (played.length > 0) return sortCards(played)
   const faceUp = faceUpOf(game, id)
   return faceUp === undefined ? [] : [faceUp]
+}
+
+/**
+ * Where a player and their cards are, in percent of the table from its middle.
+ * A seat at a side is placed by its outer edge, so that a short name leaves
+ * more room for cards and a long one stays on the screen.
+ */
+type Place = { side: 'left' | 'right' | null; seat: Point; cards: Point }
+type Point = readonly [x: number, y: number]
+
+/**
+ * The places for each number of players: how far down this player's cards lie,
+ * how far up those of the player opposite, and the players at the left side from
+ * the bottom up, with how far down each is and how far out their cards lie. The
+ * right side mirrors the left. The cards at the sides are level with the names.
+ * Found by trying positions for the fewest overlaps between cards, seats and
+ * piles, on a phone and on a large table, with one to four cards side by side.
+ */
+const LAYOUTS: Record<number, { own: number; opposite?: number; sides: readonly (readonly [y: number, cardX: number])[] }> = {
+  2: { own: 25, opposite: -25, sides: [] },
+  3: { own: 26, sides: [[-21.5, 12]] },
+  4: { own: 24, opposite: -25.5, sides: [[0, 15]] },
+  5: { own: 27, sides: [[14, 16], [-19.5, 12]] },
+  6: { own: 27, opposite: -27.5, sides: [[13, 16], [-13, 16]] },
+  7: { own: 27.5, sides: [[15.5, 16], [-7.5, 16], [-31, 9.5]] },
+  8: { own: 25, opposite: -24.5, sides: [[23, 17], [-1, 16], [-24, 17]] },
+}
+
+/** With nine or ten there is no room for that, so they sit in an oval with the cards further in. Counted like the sides above. */
+const OVAL_CARDS: Record<number, readonly Point[]> = {
+  9: [[0, 28], [-14, 17], [-14, 5], [-16, -7], [-8.5, -25]],
+  10: [[0, 29], [-12.5, 19.5], [-14, 6.5], [-14, -7.5], [-12.5, -19.5], [0, -29]],
+}
+
+/** The distance of the seats opposite each other from the middle, and for an oval to the sides. */
+const SEAT_X = 36
+const SEAT_Y = 43
+
+/** The place of the nth of `count` players, counted clockwise from the bottom. */
+function placeOf(i: number, count: number): Place {
+  const left = i <= count / 2
+  // The same place on the left side.
+  const n = left ? i : count - i
+  const mirror = ([x, y]: Point): Point => [left ? x : -x, y]
+  const layout = LAYOUTS[count]
+  if (!layout) {
+    const angle = seatAngle(i, count)
+    const cards = (OVAL_CARDS[count] ?? OVAL_CARDS[10]!)[n] ?? [0, 0]
+    return { side: null, seat: [SEAT_X * Math.cos(angle), SEAT_Y * Math.sin(angle)], cards: mirror(cards) }
+  }
+  if (n === 0) return { side: null, seat: [0, SEAT_Y], cards: [0, layout.own] }
+  const side = layout.sides[n - 1]
+  if (!side) return { side: null, seat: [0, -SEAT_Y], cards: [0, layout.opposite ?? 0] }
+  const [y, cardX] = side
+  return { side: left ? 'left' : 'right', seat: mirror([-SEAT_X, y]), cards: mirror([-cardX, y]) }
+}
+
+/** Half the width of the felt at a height, both in percent of the table. */
+const feltAt = (y: number) => SEAT_X * Math.sqrt(Math.max(0, 1 - (y / SEAT_Y) ** 2))
+
+/** The position of a seat. At a side its outer edge follows the felt, but never comes close to the edge of the screen. */
+function seatStyle({ side, seat }: Place): CSSProperties {
+  if (!side) return { ...fromMiddle(seat), transform: 'translate(-50%, -50%)' }
+  const edge = `max(${50 - feltAt(seat[1]) - 22}cqw, -2.25rem, 50cqw - 50vw + 10px)`
+  return { [side]: edge, top: `${50 + seat[1]}%`, transform: 'translateY(-50%)' }
+}
+
+/** How far a card lies over the one before it, which shows its value. Two characters, such as 10, need more room. */
+function overlap(size: CardSize, before: string): string {
+  const wide = before.length > 1
+  if (size === 'sm') return wide ? '-ml-3.5' : '-ml-4.5'
+  return wide ? '-ml-2.5' : '-ml-3.5'
+}
+
+const fromMiddle = ([x, y]: Point): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
+
+/** Whether the table is wider than on a phone, so that more large cards fit. */
+function useRoomy(box: RefObject<HTMLElement | null>): boolean {
+  const [roomy, setRoomy] = useState(false)
+  useLayoutEffect(() => {
+    const table = box.current
+    if (!table) return
+    const measure = () => setRoomy(table.clientWidth >= 420)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(table)
+    return () => watch.disconnect()
+  }, [box])
+  return roomy
+}
+
+/**
+ * How far a card has to slide to its spot, from the player's seat, or from the
+ * hand below the table for this player's own. In percent of the table's width,
+ * which is as wide as it is high.
+ */
+function slideFrom({ seat, cards }: Place, own: boolean): CSSProperties {
+  const x = own ? 0 : seat[0] - cards[0]
+  const y = own ? 60 : seat[1] - cards[1]
+  return { '--slide-x': `${x}cqw`, '--slide-y': `${y}cqw` } as CSSProperties
 }
 
 type Status = { kind: 'todo' | 'wait' | 'done'; label: string }
@@ -129,29 +234,40 @@ function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
  * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }: Props) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
-  const crowded = order.length > 6
-  const size: CardSize = crowded ? 'xs' : 'sm'
-  // Cards lie between each seat and the deck: close to the middle, clear of the name tags.
-  const [spotX, spotY] = crowded ? [18, 24] : [13, 19]
+  const box = useRef<HTMLDivElement>(null)
+  const roomy = useRoomy(box)
+  // Cards lie between each seat and the piles in the middle, clear of both.
+  const placeAt = (i: number) => placeOf(i, order.length)
 
   const current = game.phase === 'play' ? game.trick : null
   const between = current !== null && current.required === 0
   // The cards on the table: the trick being played, or the one just finished.
   const shown = game.phase === 'over' || between ? game.lastTrick : current
+  // Large cards where they fit side by side between the seats and the piles.
+  const most = Math.max(...order.map((id) => cardsInFront(game, shown, id).length))
+  const players = order.length
+  const large = roomy ? players <= 3 || most <= (players === 4 ? 3 : players <= 6 ? 2 : 0) : players <= 4 && most <= 2
+  const size: CardSize = large ? 'sm' : 'xs'
   const turn = turnOf(game)
-  const seatAt = (i: number) => at(seatAngle(i, order.length), 36, 43)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
   const emotes = useEmotes(code, me)
+  const bursts = useSetEffects({ game, placed })
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
-  const box = useRef<HTMLDivElement>(null)
   const seats = useRef(new Map<string, HTMLElement>())
+  /** The middle of a seat as it is drawn, as the seats at the sides are placed by their edge. */
+  const middleOf = (i: number): CSSProperties => {
+    const seat = seats.current.get(order[i]!)?.getBoundingClientRect()
+    const table = box.current?.getBoundingClientRect()
+    if (!seat || !table) return fromMiddle(placeAt(i).seat)
+    return { left: seat.left - table.left + seat.width / 2, top: seat.top - table.top + seat.height / 2 }
+  }
   const [mark, setMark] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   useLayoutEffect(() => {
     const seat = turn ? seats.current.get(turn) : undefined
@@ -172,7 +288,8 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
 
   return (
     <>
-      <div ref={box} className="relative mx-auto mt-4 aspect-square w-full max-w-md">
+      {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
+      <div ref={box} className={`relative isolate mx-auto mt-4 aspect-square w-full max-w-md [container-type:inline-size]`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 
@@ -187,13 +304,13 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
         )}
 
         {order.map((id, i) => {
-          const angle = seatAngle(i, order.length)
           const name = id === me ? t.play.you : nameOf(id)
           const cards = cardsInFront(game, shown, id)
           const taken = takenOf(game, id)
-          // The outline marks the cards leading the trick, or the ones that took it.
-          const took = game.phase === 'play' && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
+          // The outline marks the cards leading the trick, or the ones that took it. It waits for cards on their way.
+          const took = game.phase === 'play' && placed?.playerId !== id && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
+          const place = placeAt(i)
           return (
             <div key={id}>
               {(cards.length > 0 || taken) && (
@@ -201,8 +318,9 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
                   type="button"
                   onClick={open}
                   aria-label={t.play.seatPlays(name)}
-                  className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
-                  style={at(angle, spotX, spotY)}
+                  // Above the seats: where a long name leaves too little room, a card covers its empty edge and not the other way round.
+                  className="absolute z-1 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
+                  style={fromMiddle(place.cards)}
                 >
                   {/* What the player took in an open trade, so nobody misses whether they took anything. */}
                   {taken && (
@@ -215,7 +333,11 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
                   {cards.length > 0 && (
                     <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
-                        <span key={c} className={k > 0 ? (size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''}>
+                        <span
+                          key={c}
+                          className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
+                          style={slideFrom(place, id === me)}
+                        >
                           <CardFace card={c} size={size} />
                         </span>
                       ))}
@@ -232,14 +354,19 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
                 status={statusOf(game, id, t)}
                 vote={votes[id] ?? null}
                 result={outcome?.winnerId === id ? 'won' : outcome?.loserId === id ? 'lost' : null}
-                style={seatAt(i)}
+                style={seatStyle(place)}
+                right={place.side === 'right'}
+                small={!roomy && place.side !== null}
+                // The same width for everyone but the longest names, where there is room for it.
+                minWidth={LAYOUTS[players] ? (roomy ? '6rem' : '5rem') : undefined}
                 onOpen={open}
                 seatRef={(el) => void (el ? seats.current.set(id, el) : seats.current.delete(id))}
               />
             </div>
           )
         })}
-        <EmoteBubbles shown={emotes} seats={order} nameOf={nameOf} place={seatAt} />
+        <SetEffects bursts={bursts} nameOf={nameOf} place={(id) => fromMiddle(placeAt(order.indexOf(id)).cards)} />
+        <EmoteBubbles shown={emotes} seats={order} nameOf={nameOf} place={middleOf} />
         {me && <EmoteTray code={code} me={me} />}
       </div>
       {viewing && <History id={viewing} name={viewing === me ? null : nameOf(viewing)} game={game} onClose={() => setViewing(null)} />}
@@ -248,14 +375,14 @@ export function PokerTable({ code, game, session, me, nameOf, emojiOf }: Props) 
 }
 
 /**
- * The deck and the discard pile side by side in the middle, face down, each
+ * The deck above the discard pile in the middle, face down, each
  * with the number of cards in it. The discard pile is only shuffled into a new
  * deck once the deck runs out. An empty pile leaves an outline.
  */
 function Piles({ deck, discard }: { deck: number; discard: number }) {
   const t = useT()
-  const back = 'flex h-10 w-7.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
-  const empty = 'h-10 w-7.5 rounded-md border-2 border-dashed border-felt-text/40'
+  const back = 'flex h-8 w-6.5 items-center justify-center rounded-md bg-felt-edge text-xs font-bold text-felt-text ring-2 ring-card'
+  const empty = 'h-8 w-6.5 rounded-md border-2 border-dashed border-felt-text/40'
   const pile = (count: number, label: string, tilt: string) => (
     <span className="flex flex-col items-center gap-0.5" role="img" aria-label={`${label}: ${t.common.cards(count)}`}>
       {count > 0 ? (
@@ -269,7 +396,7 @@ function Piles({ deck, discard }: { deck: number; discard: number }) {
     </span>
   )
   return (
-    <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-2">
+    <div data-piles className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col gap-1.5">
       {pile(deck, t.play.deck, '')}
       {pile(discard, t.play.discardPile, 'rotate-6')}
     </div>
@@ -289,13 +416,18 @@ type SeatProps = {
   vote: Vote | null
   /** At the end of a round: whether this player won or lost it. */
   result: 'won' | 'lost' | null
-  style: { left: string; top: string }
+  style: CSSProperties
+  /** At the right side, where a mark at the corner must not reach past the screen. */
+  right: boolean
+  /** Whether there is so little room that a long name is written smaller. */
+  small: boolean
+  minWidth: string | undefined
   onOpen: () => void
   seatRef: (el: HTMLButtonElement | null) => void
 }
 
 /** A player's place at the table: avatar, name, cards in hand or score, and what everyone can see. */
-function Seat({ id, name, emoji, game, balance, status, vote, result, style, onOpen, seatRef }: SeatProps) {
+function Seat({ id, name, emoji, game, balance, status, vote, result, style, right, small, minWidth, onOpen, seatRef }: SeatProps) {
   const t = useT()
   const trick = game.phase === 'play' ? game.trick : null
   const turn = turnOf(game) === id
@@ -304,7 +436,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, onO
   // The open trade this player has suggested, while everyone votes on it.
   const proposal = game.phase === 'openVote' && game.open?.proposerId === id ? game.open.count : null
   const vetoed = game.phase === 'openTrade' && game.vetoedBy === id
-  const corner = 'absolute -top-3.5 -right-3.5 flex items-center rounded-full shadow-md'
+  const corner = `absolute -top-3.5 ${right ? '-right-2' : '-right-3.5'} flex items-center rounded-full shadow-md`
   const out = started && trick.out.includes(id)
   const holds = started && trick.holderId === id
   const pill = 'absolute rounded-full px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap'
@@ -317,14 +449,14 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, onO
       onClick={onOpen}
       aria-label={t.play.seatPlays(name)}
       aria-current={turn ? 'step' : undefined}
-      className={`absolute flex w-max -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
+      className={`absolute flex w-max flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
         turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
       }`}
-      style={style}
+      style={{ ...style, minWidth }}
     >
       {starterOf(game) === id && <span className={`${pill} ${amber} -top-2.5`}>{t.play.starts}</span>}
       {result && (
-        <span aria-hidden className="absolute -top-4 -right-4 text-3xl leading-none drop-shadow">
+        <span aria-hidden className={`absolute -top-4 ${right ? '-right-2' : '-right-4'} text-3xl leading-none drop-shadow`}>
           {result === 'won' ? '👑' : '😢'}
         </span>
       )}
@@ -345,7 +477,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, onO
         </span>
       )}
       {vote && (
-        <span key={vote} className="your-turn absolute -top-4 -left-4 text-2xl leading-none drop-shadow" title={vote === 'up' ? t.play.agreed : t.play.refusedMark}>
+        <span key={vote} className="your-turn absolute -top-4 -left-2 text-2xl leading-none drop-shadow" title={vote === 'up' ? t.play.agreed : t.play.refusedMark}>
           <span aria-hidden>{vote === 'up' ? '👍' : '👎'}</span>
           <span className="sr-only">{vote === 'up' ? t.play.agreed : t.play.refusedMark}</span>
         </span>
@@ -356,7 +488,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, onO
         </span>
       )}
       {/* Never cut off: names are at most 12 characters, so the seat grows to fit instead. */}
-      <span className="text-sm font-semibold whitespace-nowrap">{name}</span>
+      <span className={`font-semibold whitespace-nowrap ${small && name.length > 9 ? 'text-xs leading-5 tracking-tight' : 'text-sm'}`}>{name}</span>
       <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${turn ? '' : 'text-muted'}`}>
         {score !== undefined ? score : t.play.cardCount(game.handSizes[id] ?? 0)}
         {out && ` · ${t.play.out}`}

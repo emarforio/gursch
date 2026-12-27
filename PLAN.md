@@ -333,7 +333,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 
 ### The table
 
-`src/ui/online/PokerTable.tsx` draws the players round an oval card table, clockwise, with this player at the bottom (or the first seat for someone watching). Cards are white like real cards in both themes, with the value in the corner so they stay readable when they overlap.
+`src/ui/online/PokerTable.tsx` draws the players round a card table, clockwise, with this player at the bottom (or the first seat for someone watching). Cards are white like real cards in both themes, with the value in the corner so they stay readable when they overlap.
 
 - Each seat shows the emoji avatar, the name, cards in hand (the score once the round is over), the player's balance in the game so far (2026-12-01, so nobody has to scroll for the standings), and a "starts" tag: before play on the player who starts the round, during play on the starter of the current trick. ("Leader" was renamed to "starts" in the app on 2026-11-30.)
 - An amber marker moves from seat to seat behind the name tags to show whose turn it is (in a trick, or the starter choosing the first trade), and bounces while it is your own. The bottom bar then shows "Your turn" on amber, and the play button says "Not your turn" otherwise.
@@ -350,13 +350,25 @@ Only players signed in with Google can create a lobby, so every online game has 
 - Before the first trade (with two cards each, until an open trade or play) each player's face-up card of the deal lies on the felt in front of them. It used to be a small tag on the seat, which was easy to miss.
 - During an open trade the cards dealt face up to each player lie in front of them. As soon as a player has chosen, the cards they took lie there instead under a "took 2" or "took none" tag, until the next open trade is suggested or play starts.
 - In the steps everyone takes at once (discarding for the first trade, "Ready to play", agreeing to an open trade, taking from one) each seat has a tag below it: amber and pulsing while the player still has to act ("not ready", "choosing", "deciding"), grey while they wait for new cards, and a green tick once done. Asked for on 2026-12-01 because it was not clear who had not pressed "Ready".
-- The deck and the discard pile lie side by side in the middle, face down, with the number of cards in each. Cards make a snap sound as they land on the discard pile.
+- The deck lies above the discard pile in the middle, face down, with the number of cards in each. The players' cards lie clear of both, always side by side (spreading them downwards at the sides was tried, and Erik did not like it). Cards make a snap sound as they land on the discard pile.
 - Below the table the players see the same as people watching a shared session: the standings and the money chart (`SessionStats.tsx`, shared with `SharedPage`), then the scores round by round and the settle-up.
 - Tapping a seat or its cards opens a dialog with everything that player has played this round, trick by trick, and which tricks they took.
-- With more than six players the cards on the table are smaller. The hand is a row that overlaps when it does not fit.
-- The layout does not jump while playing. The bottom bar keeps fixed room for the prompt, the hand and an error line, and within a phase its buttons stay in place and are disabled when there is nothing to do, instead of appearing and disappearing. Notices sit below the table so they never push it down.
+- With up to eight players everyone but this player and the one opposite sits along the two sides, placed by the outer edge of their seat, with their cards level with their name (Erik, 2026-12-27). With nine or ten there is no room for that, and they sit in an oval. The places are in `LAYOUTS` and `OVAL_CARDS`. Long names at the sides are written smaller on a phone.
+- The cards on the table have their own place for each number of players. They are smaller with more than six players, with five or six on a phone or when someone has three cards or more on the table, and with four on a phone when someone has three or more. The hand is a row that overlaps when it does not fit.
+- The layout does not jump while playing. The bottom bar keeps fixed room for the prompt, the hand and an error line until the round is over, when it shrinks to show more of the table, and within a phase its buttons stay in place and are disabled when there is nothing to do, instead of appearing and disappearing. Notices sit below the table so they never push it down.
 
 - The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
+
+### Playing back the cards
+
+Built on 2026-12-26, so it is easier to follow who is playing and whose turn it is. When players have no choice the engine plays for them, so the whole last trick can arrive in one update.
+
+- `framesBetween` in `playback.ts` works out the plays between two updates, in order, from the public game alone. The function sends nothing extra. `usePlayback` shows them one at a time.
+- A card slides from the player's seat to its spot in 0.3 seconds, and the player's own from their hand below the table. The turn marker moves once the card has landed.
+- The table is a moment behind the game. The player's own buttons are not: they can always act at once. Only the end of the round waits, so the crown, the scores and the amount owed come after the last card.
+- Opening the page, or coming back to it, shows the game as it is. The same goes when updates have been missed.
+- With "reduce motion" on, nothing slides, but the plays still come one at a time.
+- A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table and a fanfare for a foffel. The table does not shake (Erik did not like it). Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.
 
 ### Emotes
 
@@ -384,7 +396,7 @@ Where `RULES.md` leaves something open, the app does the following. These are li
 - Mixed cards that all match or beat the bar keep the player in the trick but neither take the lead nor raise the bar (changed 2026-11-30 after Erik's game: an 8 and a 10 on two 7s left the doffel leading).
 - A top-up that matches or beats the bar takes the lead and its value becomes the bar. A player who is out still follows the rule when topping up but cannot take the lead.
 - If the deck and discard pile run out while tied players draw for the leader, the first of them in seat order leads.
-- With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played and shown at once.
+- With one card each there is no trade, but everyone looks at their card and presses "Ready to play". Then all the cards are played, and shown one player at a time (since 2026-12-26; see "Playing back the cards").
 - When the cards a player must play are their whole hand, such as their last card, the app plays them without asking (`playForced` in `engine.ts`).
 
 ### Shared online history
