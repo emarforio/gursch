@@ -58,7 +58,8 @@ export type Secret = { state: GameState | null }
 
 /** Most players at one table. Ten players still get five cards each. */
 export const MAX_ONLINE = 10
-export const MAX_NAME = 12
+/** Most characters in a player's name, online and at a table. Seats, tables and lists wrap a long name over two lines. */
+export const MAX_NAME = 24
 const MAX_FORMULA = 200
 
 /** The avatars to choose from. A fixed list, so the server can check what it is sent. */

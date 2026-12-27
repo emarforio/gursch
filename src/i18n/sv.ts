@@ -17,6 +17,8 @@ const genitive = (name: string) => (/[sxz]$/i.test(name) ? name : `${name}s`)
 
 export const sv: Dictionary = {
   common: {
+    lengthLeft: (n) => `${n} tecken kvar`,
+    lengthReached: (max) => `Längre än så här kan det inte vara: ${max} tecken.`,
     rounds,
     cards,
     back: 'Tillbaka',
@@ -479,7 +481,7 @@ export const sv: Dictionary = {
 
   players: {
     title: 'Spelare',
-    shortName: 'Kort namn',
+    shortName: 'Namn',
     newPlayerName: 'Namn på ny spelare',
     add: 'Lägg till',
     none: 'Inga spelare än. Lägg till dem du brukar spela med.',

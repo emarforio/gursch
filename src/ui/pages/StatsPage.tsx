@@ -99,7 +99,7 @@ export function StatsView({ sessions: given }: { sessions: Session[] }) {
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th scope="col" className="px-3 py-2 text-left font-medium">{t.stats.player}</th>
-                  <th scope="col" className="px-2 py-2 text-right font-medium">{t.stats.rounds}</th>
+                  <th scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">{t.stats.rounds}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{t.stats.won}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{t.stats.lost}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{t.stats.avg}</th>
@@ -117,10 +117,10 @@ export function StatsView({ sessions: given }: { sessions: Session[] }) {
                       {/* The whole row is the tap target. This button makes it reachable by keyboard; its click bubbles to the row. */}
                       <button type="button" aria-pressed={p.id === selected.id} className="flex w-full items-center gap-2 rounded text-left">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(p.id) }} />
-                        <span className="truncate font-medium">{person(p.id).name}</span>
+                        <span className="min-w-0 leading-tight font-medium break-words">{person(p.id).name}</span>
                       </button>
                     </th>
-                    <td className="tabular px-2 py-2 text-right">{p.rounds}</td>
+                    <td className="tabular hidden px-2 py-2 text-right sm:table-cell">{p.rounds}</td>
                     <td className="tabular px-2 py-2 text-right">{pct(p.wins, p.rounds)}</td>
                     <td className="tabular px-2 py-2 text-right">{pct(p.losses, p.rounds)}</td>
                     <td className="tabular px-2 py-2 text-right">{fmtAverage(p.average)}</td>

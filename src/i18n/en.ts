@@ -21,6 +21,8 @@ const playersAndSessions = (p: number, s: number) => [p > 0 && players(p), s > 0
 
 export const en = {
   common: {
+    lengthLeft: (n: number) => (n === 1 ? '1 character left' : `${n} characters left`),
+    lengthReached: (max: number) => `That is as long as it can be: ${max} characters.`,
     rounds,
     cards,
     back: 'Back',
@@ -492,7 +494,7 @@ export const en = {
 
   players: {
     title: 'Players',
-    shortName: 'Short name',
+    shortName: 'Name',
     newPlayerName: 'New player name',
     add: 'Add',
     none: 'No players yet. Add the people you usually play with.',

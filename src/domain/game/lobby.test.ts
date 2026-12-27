@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../types'
 import { sortCards } from './cards'
 import type { Action, GameState } from './engine'
-import { applyOp, EMOJIS, historyRecord, historyUpdate, LobbyError, newLobby, parseOp } from './lobby'
+import { applyOp, EMOJIS, historyRecord, historyUpdate, LobbyError, MAX_NAME, newLobby, parseOp } from './lobby'
 import type { HandDoc, Lobby, LobbyOp } from './lobby'
 import { cardsToPlay } from './trick'
 
@@ -204,7 +204,8 @@ describe('requests from devices', () => {
   it('accepts only well-formed operations', () => {
     expect(parseOp({ op: 'join', name: ' Bo ', emoji: EMOJIS[0] })).toEqual({ op: 'join', name: 'Bo', emoji: EMOJIS[0] })
     expect(parseOp({ op: 'join', name: '', emoji: EMOJIS[0] })).toBeNull()
-    expect(parseOp({ op: 'join', name: 'A name far too long', emoji: EMOJIS[0] })).toBeNull()
+    expect(parseOp({ op: 'join', name: 'x'.repeat(MAX_NAME + 1), emoji: EMOJIS[0] })).toBeNull()
+    expect(parseOp({ op: 'join', name: 'Quiztopher Columbus', emoji: EMOJIS[0] })).not.toBeNull()
     expect(parseOp({ op: 'join', name: 'Bo', emoji: 'x' })).toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 60] } })).toBeNull()
     expect(parseOp({ op: 'act', action: { type: 'play', cards: [3, 4] } })).not.toBeNull()

@@ -5,6 +5,7 @@ import type { Player } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
+import { LengthHint } from '../components/LengthHint'
 import { MAX_NAME } from '../components/SeatingEditor'
 
 export function PlayersPage() {
@@ -54,6 +55,7 @@ export function PlayersPage() {
           {t.players.add}
         </Button>
       </form>
+      <LengthHint value={name} max={MAX_NAME} />
 
       {regulars.length === 0 && <p className="mt-6 text-muted">{t.players.none}</p>}
       {regulars.length > 0 && <ul className="mt-4 divide-y divide-line rounded-xl bg-surface">{regulars.map(row)}</ul>}
@@ -103,7 +105,7 @@ function PlayerRow(props: { player: Player; editing: boolean; onToggle: () => vo
     <li className="px-3 py-2">
       <button onClick={onToggle} className="flex w-full items-center gap-3 text-left" aria-expanded={editing}>
         <Avatar name={player.name} avatar={player.avatar} />
-        <span className="flex-1 font-medium">
+        <span className="min-w-0 flex-1 font-medium break-words">
           {player.name}
           {isMe && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
         </span>
@@ -124,6 +126,7 @@ function PlayerRow(props: { player: Player; editing: boolean; onToggle: () => vo
               {t.players.rename}
             </Button>
           </div>
+          <LengthHint value={draft} max={MAX_NAME} />
 
           <input ref={fileRef} type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden onChange={pickPicture} />
           <div className="flex flex-wrap gap-2">

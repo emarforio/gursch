@@ -10,6 +10,7 @@ import { Button } from '../components/Button'
 import { ConfigEditor, isConfigValid } from '../components/ConfigEditor'
 import { RenameGame } from '../components/GameName'
 import { Icon } from '../components/Icon'
+import { LengthHint } from '../components/LengthHint'
 import { ScoreTable } from '../components/ScoreTable'
 import { MAX_NAME } from '../components/SeatingEditor'
 import { SignInButton } from '../components/SignInButton'
@@ -151,6 +152,7 @@ function JoinForm({ lobby, code, L }: { lobby: Lobby; code: string; L: Lobbied }
         autoComplete="nickname"
         className={`${field} mt-2 block w-full max-w-xs`}
       />
+      <LengthHint value={name} max={MAX_NAME} />
       <p className="mt-6 mb-2 font-semibold">{t.online.avatar}</p>
       <EmojiPicker value={emoji} onChange={setEmoji} taken={taken} />
       {!user && (
@@ -274,7 +276,7 @@ function WaitingRoom({ lobby, me, myId, L }: WaitingProps) {
               <span aria-hidden className="text-2xl leading-none">
                 {m.emoji}
               </span>
-              <span className="min-w-0 flex-1 truncate font-medium">
+              <span className="min-w-0 flex-1 font-medium break-words">
                 {m.name}
                 {id === lobby.hostUid && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.host}</span>}
                 {id === myId && <span className="ml-2 text-sm font-normal text-muted">{t.lobby.you}</span>}
