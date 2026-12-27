@@ -187,6 +187,23 @@ describe('a lobby', () => {
     expect(cards()).toBe(52)
   })
 
+  it('deals no more than the decks allow when their number goes down after a high finish', () => {
+    const { db, run } = table()
+    const many = { ...DEFAULT_CONFIG, decks: 5, dealRule: { mode: 'loserScore' as const, capBelowMax: 0 } }
+    run('bo', { op: 'join', name: 'Bo', emoji: EMOJIS[1] })
+    run('host', { op: 'config', config: many })
+    run('host', { op: 'start' })
+    playRound(db, run)
+    // As if the round had ended on a 10-offel.
+    const session = db.lobby.session!
+    const last = session.rounds[0]!
+    db.lobby = { ...db.lobby, session: { ...session, rounds: [{ ...last, finish: 10, scores: { ...last.scores, [last.winnerId]: 20, [last.loserId]: 135 } }] } }
+    run('host', { op: 'config', config: { ...many, decks: 1 } })
+    run('bo', { op: 'next', round: 1 })
+    expect(db.lobby.game!.cardsDealt).toBe(26)
+    expect(db.lobby.game!.cardsLeft).toBe(0)
+  })
+
   it('takes one to five decks, and settings from before there was a choice', () => {
     const { decks: _decks, ...old } = DEFAULT_CONFIG
     const config = (decks: unknown) => parseOp({ op: 'config', config: { ...old, decks } })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { maxSet } from '../../domain/deal'
 import { FormulaError } from '../../domain/formula'
 import { roundAmount } from '../../domain/ledger'
@@ -108,6 +108,10 @@ export function RoundEntry({ seats, person, formula, cards, decks, initial, save
   }
 
   const largest = Math.max(Math.min(cards, maxSet(decks)), initial?.finish ?? 1)
+  // The deal can be lowered while the scores are entered. Nobody can then have finished on more cards than that.
+  useEffect(() => {
+    if (finish > largest) changeFinish(largest)
+  }, [finish, largest])
   // Everything larger than a foffel shares the last option, and is then set to the card.
   const finishOptions = [1, 2, 3, 4, LARGER].filter((f) => f <= largest)
   const range = scoreRange(finish)
