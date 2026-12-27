@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
-import { sortCards } from '../../domain/game/cards'
+import { sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
@@ -71,37 +71,45 @@ function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[]
   return faceUp === undefined ? [] : [faceUp]
 }
 
-type Spots = { x: number; y: number; down: number; side?: number }
+type Spot = readonly [x: number, y: number]
 
 /**
- * Where the cards lie for each number of players: percent of the table from its
- * middle, and how far to the side a seat is (0 to 1) for its cards to spread
- * downwards. Found by trying positions for the fewest overlaps between cards,
- * seats and piles, on a phone and on a large table, with one to four cards each.
- * `side` puts all the cards at the sides at that height instead.
+ * Where the cards lie in front of each seat, for each number of players: percent
+ * of the table from its middle, clockwise from the bottom to the top. The seats
+ * on the right mirror those on the left. Found by trying positions for the
+ * fewest overlaps between cards, seats and piles, on a phone and on a large
+ * table, with one to four cards side by side.
  */
-const SPOTS: Record<number, Spots> = {
-  2: { x: 13, y: 22, down: 0.65 },
-  // Beside the piles instead of right below the seats, as there is nobody else at the sides.
-  3: { x: 17, y: 22, down: 0.65, side: 2 },
-  4: { x: 12.5, y: 22, down: 0.65 },
-  5: { x: 13, y: 24.5, down: 0.65 },
-  6: { x: 12.5, y: 25, down: 0.65 },
-  7: { x: 14, y: 26, down: 0.65 },
-  8: { x: 18, y: 21.5, down: 0.9 },
-  9: { x: 14, y: 26, down: 0.7 },
-  10: { x: 15, y: 24.5, down: 1 },
+const SPOTS: Record<number, readonly Spot[]> = {
+  2: [[0, 25], [0, -25]],
+  3: [[0, 26], [-20, -4]],
+  4: [[0, 26.5], [-19.5, 16.5], [0, -25.5]],
+  5: [[0, 27.5], [-23.5, -2], [-17, -19.5]],
+  6: [[0, 27.5], [-22, 6], [-22, -6], [0, -27.5]],
+  7: [[0, 27.5], [-21.5, 11], [-14, -5], [-9.5, -23.5]],
+  8: [[0, 27.5], [-16.5, 15], [-14.5, 0.5], [-19.5, -15], [0, -27.5]],
+  9: [[0, 28], [-14, 17], [-14, 5], [-16, -7], [-8.5, -25]],
+  10: [[0, 29], [-12.5, 19.5], [-14, 6.5], [-14, -7.5], [-12.5, -19.5], [0, -29]],
 }
 
-/** Where a player's cards lie, in percent of the table from its middle, and whether they spread downwards. */
-function spotOf(angle: number, spots: Spots): { x: number; y: number; down: boolean } {
-  const down = Math.abs(Math.cos(angle)) > spots.down
-  return { x: spots.x * Math.cos(angle), y: down && spots.side !== undefined ? spots.side : spots.y * Math.sin(angle), down }
+/** Where the cards of the nth of `count` players lie, counted clockwise from the bottom. */
+function spotOf(i: number, count: number): Spot {
+  const spots = SPOTS[count] ?? SPOTS[10]!
+  const left = i <= count / 2
+  const [x, y] = spots[left ? i : count - i] ?? [0, 0]
+  return [left ? x : -x, y]
 }
 
-const fromMiddle = ({ x, y }: { x: number; y: number }): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
+/** How far a card lies over the one before it, which shows its value. Two characters, such as 10, need more room. */
+function overlap(size: CardSize, before: string): string {
+  const wide = before.length > 1
+  if (size === 'sm') return wide ? '-ml-3.5' : '-ml-4.5'
+  return wide ? '-ml-2.5' : '-ml-3.5'
+}
 
-/** Whether the table is wide enough for large cards with five or six players. */
+const fromMiddle = ([x, y]: Spot): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
+
+/** Whether the table is wider than on a phone, so that more large cards fit. */
 function useRoomy(box: RefObject<HTMLElement | null>): boolean {
   const [roomy, setRoomy] = useState(false)
   useLayoutEffect(() => {
@@ -125,9 +133,9 @@ const SEAT_Y = 43
  * hand below the table for this player's own. In percent of the table's width,
  * which is as wide as it is high.
  */
-function slideFrom(angle: number, spot: { x: number; y: number }, own: boolean): CSSProperties {
-  const x = own ? 0 : SEAT_X * Math.cos(angle) - spot.x
-  const y = own ? 60 : SEAT_Y * Math.sin(angle) - spot.y
+function slideFrom(angle: number, [spotX, spotY]: Spot, own: boolean): CSSProperties {
+  const x = own ? 0 : SEAT_X * Math.cos(angle) - spotX
+  const y = own ? 60 : SEAT_Y * Math.sin(angle) - spotY
   return { '--slide-x': `${x}cqw`, '--slide-y': `${y}cqw` } as CSSProperties
 }
 
@@ -201,15 +209,17 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const box = useRef<HTMLDivElement>(null)
   const roomy = useRoomy(box)
   // Cards lie between each seat and the piles in the middle, clear of both.
-  const spotAt = (i: number) => spotOf(seatAngle(i, order.length), SPOTS[order.length] ?? SPOTS[10]!)
+  const spotAt = (i: number) => spotOf(i, order.length)
 
   const current = game.phase === 'play' ? game.trick : null
   const between = current !== null && current.required === 0
   // The cards on the table: the trick being played, or the one just finished.
   const shown = game.phase === 'over' || between ? game.lastTrick : current
-  // Large cards when there is room for them: always with up to four players, and with six unless many cards lie on a small table.
+  // Large cards where they fit side by side between the seats and the piles.
   const most = Math.max(...order.map((id) => cardsInFront(game, shown, id).length))
-  const size: CardSize = order.length <= 4 || (order.length <= 6 && roomy && most <= 2) ? 'sm' : 'xs'
+  const players = order.length
+  const large = players <= 3 || (players === 4 && most <= (roomy ? 3 : 2)) || (players <= 6 && roomy && most <= 2)
+  const size: CardSize = large ? 'sm' : 'xs'
   const turn = turnOf(game)
   const seatAt = (i: number) => at(seatAngle(i, order.length), SEAT_X, SEAT_Y)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
@@ -263,7 +273,6 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
           // The outline marks the cards leading the trick, or the ones that took it. It waits for cards on their way.
           const took = game.phase === 'play' && placed?.playerId !== id && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
-          // Several cards spread downwards at the sides, where there is little room between the seat and the piles.
           const spot = spotAt(i)
           return (
             <div key={id}>
@@ -284,11 +293,11 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                     </span>
                   )}
                   {cards.length > 0 && (
-                    <span className={`flex rounded-md p-0.5 ${spot.down ? 'flex-col' : ''} ${took ? 'ring-2 ring-amber-300' : ''}`}>
+                    <span className={`flex rounded-md p-0.5 ${took ? 'ring-2 ring-amber-300' : ''}`}>
                       {cards.map((c, k) => (
                         <span
                           key={c}
-                          className={`${k > 0 ? (spot.down ? (size === 'sm' ? '-mt-7.5' : '-mt-5.25') : size === 'sm' ? '-ml-4.5' : '-ml-3.5') : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
+                          className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
                           style={slideFrom(angle, spot, id === me)}
                         >
                           <CardFace card={c} size={size} />
