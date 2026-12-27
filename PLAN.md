@@ -462,7 +462,7 @@ The app is local-only until a Firebase project is configured. All SDK code is in
 6. Upgrade the project to the Blaze plan (needed for Cloud Functions), run `npm ci --prefix functions`, and deploy the rules and the dealer with `firebase deploy --only firestore,functions`.
 7. Deploy the site with `npm run build` and `firebase deploy --only hosting`.
 
-The live site is https://gursch.marfor.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules and the function are not deployed by CI: run `firebase deploy --only firestore,functions` after changing them. `.github/workflows/test.yml` type-checks, tests and builds every push to `main` and every pull request, including ones from forks.
+The live site is https://gursch.io. GitHub Actions deploys it on every push to `main` and deploys a preview for every pull request (`.github/workflows/`). The Firebase web config is committed in `.env` so CI can build; it is public by design. Firestore rules and the function are not deployed by CI: run `firebase deploy --only firestore,functions` after changing them. `.github/workflows/test.yml` type-checks, tests and builds every push to `main` and every pull request, including ones from forks.
 
 When hosting on a domain other than the Firebase ones, add it under Authentication > Settings > Authorized domains.
 

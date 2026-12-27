@@ -1,6 +1,6 @@
 # Gursch
 
-A scorekeeper for the card game Gursch, which can also run the game online with each player on their own device. Live at https://gursch.marfor.io. See `RULES.md` for the rules and `PLAN.md` for how it is built.
+A scorekeeper for the card game Gursch, which can also run the game online with each player on their own device. Live at [gursch.io](https://gursch.io). See `RULES.md` for the rules and `PLAN.md` for how it is built.
 
 ## Run locally
 
