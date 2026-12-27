@@ -57,7 +57,7 @@ export const sv: Dictionary = {
   },
 
   home: {
-    tagline: 'Håll koll på poängen, vem som är skyldig vem och hur många kort nästa giv ska ha.',
+    tagline: 'Håll koll på vem som är skyldig vem och hur många kort nästa giv ska ha.',
     newSession: 'Ny session',
     recent: 'Senaste sessionerna',
     playOnline: 'Spela online',
