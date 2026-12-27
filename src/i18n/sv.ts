@@ -41,7 +41,7 @@ export const sv: Dictionary = {
   },
 
   nav: {
-    game: 'Spel',
+    game: 'Räkna poäng',
     history: 'Historik',
     stats: 'Statistik',
     players: 'Spelare',

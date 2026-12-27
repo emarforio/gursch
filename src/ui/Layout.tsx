@@ -4,6 +4,7 @@ import { firebaseConfigured } from '../data/config'
 import { useStore } from '../data/store'
 import { useT } from '../i18n'
 import { Avatar } from './components/Avatar'
+import { Icon, type IconName } from './components/Icon'
 import { ImportBanner } from './components/ImportBanner'
 
 export function Layout() {
@@ -17,19 +18,20 @@ export function Layout() {
   // The shared view is also shown on a wall or a TV, so it uses the whole width.
   const width = location.pathname.startsWith('/s/') ? 'max-w-none' : 'max-w-3xl'
 
-  const pages = [
-    { to: '/', label: t.nav.game },
-    ...(firebaseConfigured ? [{ to: '/online', label: t.nav.online }] : []),
-    { to: '/history', label: t.nav.history },
-    { to: '/players', label: t.nav.players },
-    { to: '/rules', label: t.nav.rules },
+  const pages: { to: string; label: string; icon: IconName }[] = [
+    { to: '/', label: t.nav.game, icon: 'score' },
+    ...(firebaseConfigured ? [{ to: '/online', label: t.nav.online, icon: 'globe' as const }] : []),
+    { to: '/history', label: t.nav.history, icon: 'history' },
+    { to: '/players', label: t.nav.players, icon: 'players' },
+    { to: '/rules', label: t.nav.rules, icon: 'rules' },
   ]
+  const settingsPage = { to: '/settings', label: t.nav.settings, icon: 'settings' as const }
 
   // Close the menu whenever the page changes.
   useEffect(() => setOpen(false), [location])
 
   // Name the page in the tab title, so tabs and screen readers can tell pages apart.
-  const section = [...pages, { to: '/settings', label: t.nav.settings }, { to: '/lobby', label: t.nav.online }].find((p) => p.to !== '/' && location.pathname.startsWith(p.to))
+  const section = [...pages, settingsPage, { to: '/lobby', label: t.nav.online }].find((p) => p.to !== '/' && location.pathname.startsWith(p.to))
   useEffect(() => {
     document.title = section ? `${section.label} · Gursch` : 'Gursch'
   }, [section?.label])
@@ -56,28 +58,37 @@ export function Layout() {
       </a>
       <header className="relative z-20 border-b border-line bg-surface">
         <div className={`mx-auto flex h-12 ${width} items-center gap-2 px-4`}>
-          <NavLink to="/" className="flex-1 text-lg font-bold">
-            Gursch
-          </NavLink>
+          <div className="flex flex-1">
+            <NavLink to="/" className="flex items-center gap-2 text-lg font-bold">
+              <img src="/favicon.svg" alt="" width={30} height={30} />
+              Gursch
+            </NavLink>
+          </div>
 
-          {/* Desktop: links in the header. */}
+          {/* Desktop: links in the header. The icons need more room than the narrowest of these screens has. */}
           <nav className="hidden items-center gap-1 sm:flex">
             {pages.map((p) => (
               <NavLink
                 key={p.to}
                 to={p.to}
                 end={p.to === '/'}
-                className={({ isActive }) => `rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'text-accent' : 'text-muted'}`}
+                className={({ isActive }) => `flex items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap md:px-1.5 ${isActive ? 'text-accent' : 'text-muted'}`}
               >
+                <Icon name={p.icon} size={18} className="hidden md:block" />
                 {p.label}
               </NavLink>
             ))}
             <NavLink
               to="/settings"
               aria-label={t.nav.settings}
-              className={({ isActive }) => `ml-1 flex items-center px-1 text-sm font-medium ${isActive ? 'text-accent' : 'text-muted'}`}
+              className={({ isActive }) => `ml-1 flex items-center gap-1.5 px-1 text-sm font-medium ${isActive ? 'text-accent' : 'text-muted'}`}
             >
-              {user ? <Avatar name={settings.displayName ?? ''} avatar={settings.avatar} size={30} /> : t.nav.settings}
+              {user ? <Avatar name={settings.displayName ?? ''} avatar={settings.avatar} size={30} /> : (
+                <>
+                  <Icon name="settings" size={18} className="hidden md:block" />
+                  {t.nav.settings}
+                </>
+              )}
             </NavLink>
           </nav>
 
@@ -97,16 +108,17 @@ export function Layout() {
 
         {open && (
           <nav id="menu" className="absolute inset-x-0 top-full border-b border-line bg-surface shadow-lg sm:hidden">
-            {[...pages, { to: '/settings', label: t.nav.settings }].map((p) => (
+            {[...pages, settingsPage].map((p) => (
               <NavLink
                 key={p.to}
                 to={p.to}
                 end={p.to === '/'}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
-                  `flex h-13 items-center border-t border-line px-4 text-base font-medium ${isActive ? 'text-accent' : ''}`
+                  `flex h-13 items-center gap-3 border-t border-line px-4 text-base font-medium ${isActive ? 'text-accent' : ''}`
                 }
               >
+                <Icon name={p.icon} />
                 {p.label}
               </NavLink>
             ))}

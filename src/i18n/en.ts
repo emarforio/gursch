@@ -48,7 +48,7 @@ export const en = {
   },
 
   nav: {
-    game: 'Game',
+    game: 'Keep score',
     history: 'History',
     stats: 'Stats',
     players: 'Players',
