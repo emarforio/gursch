@@ -377,6 +377,16 @@ Built on 2026-12-26, so it is easier to follow who is playing and whose turn it 
 - With "reduce motion" on, nothing slides, but the plays still come one at a time.
 - A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table and a fanfare for a foffel or larger. The table does not shake (Erik did not like it). Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.
 
+### Dealing and discarding
+
+Built on 2026-12-29 (Erik), so that cards slide to the players when they are dealt, and to the discard pile when they are thrown, like they do when they are played.
+
+- `dealFlights` and `flightsBetween` in `playback.ts` work out which cards moved from the public game alone, and `useFlights` keeps them while they are in the air. A new round is dealt one card at a time to each player in turn, in at most about 1.4 seconds however many cards there are.
+- Cards nobody else may see fly face down. The face-up card of the deal and the cards of an open trade slide to their spot on the table, and a weak hand is thrown face up.
+- Cards come into the player's own hand from above, about when those dealt to them arrive.
+- Nothing waits for it: the player can pick cards at once, and the numbers on the piles change at once. The first deal is shown to those who waited in the lobby.
+- With "reduce motion" on, nothing flies.
+
 ### Emotes
 
 Built on 2026-12-26. A player can send one of 16 emotes from a button in the corner of the table: eight emojis for banter, and eight of the game's own with **Gurka**, a cucumber, as that is another name of the game (added 2026-12-26). It shows in a bubble above their seat for 3 seconds, for everyone at the table, people watching the lobby, and the shared live view.

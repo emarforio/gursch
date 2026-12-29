@@ -246,6 +246,53 @@ button {
   animation: card-slide 270ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
+/* A card dealt face up in front of a player. It is not seen until it leaves the deck, after its delay. */
+@keyframes card-dealt {
+  0% {
+    transform: translate(var(--slide-x), var(--slide-y)) scale(0.85);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+}
+
+.card-dealt {
+  animation: card-dealt 270ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
+/* A card between a pile and a player's hand. It is only there while it moves. */
+@keyframes card-flight {
+  0% {
+    transform: translate(calc(-50% + var(--slide-x)), calc(-50% + var(--slide-y)));
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%);
+    opacity: 0;
+  }
+}
+
+.card-flight {
+  animation: card-flight 300ms cubic-bezier(0.3, 0.5, 0.4, 1) both;
+}
+
+/* A card coming into the hand from the table above it. */
+@keyframes card-arrive {
+  from {
+    transform: translateY(-4rem);
+    opacity: 0;
+  }
+}
+
+.card-arrive {
+  animation: card-arrive 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
 /* The stars and the name for a doffel, troffel or foffel. How long they last is in SetEffects.tsx. */
 @keyframes set-star {
   0% {
@@ -354,12 +401,15 @@ button {
   .turn-marker {
     transition: none;
   }
-  .set-star {
+  .set-star,
+  .card-flight {
     display: none;
   }
   .turn-marker[data-mine='true'],
   .your-turn,
   .card-slide,
+  .card-dealt,
+  .card-arrive,
   .set-name,
   .emote,
   .live-dot {
