@@ -10,7 +10,9 @@ import { SLIDE_MS } from '../../domain/game/playback'
 import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
 import type { Dictionary } from '../../i18n'
 import { useT } from '../../i18n'
+import { BoldNames, markName } from '../components/BoldNames'
 import { BottomBar } from '../components/BottomBar'
+import { TieBreak } from '../components/TieBreak'
 import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
 import { Icon } from '../components/Icon'
@@ -18,7 +20,7 @@ import { ScoreTable } from '../components/ScoreTable'
 import { MoneyChart, Standings } from '../components/SessionStats'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
-import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
+import { DECLINED_LENGTH, playCard, playDeal, playDeclined, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
@@ -108,7 +110,7 @@ export function Table(props: Props) {
   }, [step])
 
   const person = (id: string) => ({ id, name: nameOf(id) })
-  const names = (ids: string[]) => ids.map((id) => (id === me ? t.play.you : nameOf(id))).join(', ')
+  const names = (ids: string[]) => ids.map((id) => markName(id === me ? t.play.you : nameOf(id))).join(', ')
   const waitingFor = (done: string[]) => t.play.waitingFor(names(game.seats.filter((id) => !done.includes(id))))
   const card = (c: Card) => t.common.card(valueOf(c))
   const recorded = session && session.rounds.length >= lobby.round ? session.rounds[lobby.round - 1] : undefined
@@ -128,7 +130,7 @@ export function Table(props: Props) {
   switch (game.phase) {
     case 'firstTrade': {
       const leads = game.leaderId === me
-      prompt = leads ? t.play.youStart : t.play.starterChooses(nameOf(game.leaderId))
+      prompt = leads ? t.play.youStart : t.play.starterChooses(markName(nameOf(game.leaderId)))
       // The starter picks the cards to trade straight away; how many they pick is what everyone trades.
       pickHand = leads
       actions = (
@@ -178,7 +180,7 @@ export function Table(props: Props) {
       const ready = me !== null && game.ready.includes(me)
       const single = game.cardsDealt === 1
       const vetoed = game.vetoedBy ?? null
-      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(vetoed === me ? t.play.you : nameOf(vetoed)) : t.play.openPrompt
+      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(names([vetoed])) : t.play.openPrompt
       const max = maxOpenTrade(game)
       const canSuggest = !vetoed && max > (game.suggested ?? []).filter((n) => n <= max).length
       if (me) {
@@ -230,8 +232,8 @@ export function Table(props: Props) {
       const open = game.open!
       const agreed = me !== null && open.accepted.includes(me)
       if (open.proposerId === me) prompt = `${t.play.youProposed(open.count)} ${waitingFor(open.accepted)}`
-      else if (agreed || !me) prompt = `${t.play.proposed(nameOf(open.proposerId), open.count)} ${waitingFor(open.accepted)}`
-      else prompt = t.play.proposed(nameOf(open.proposerId), open.count)
+      else if (agreed || !me) prompt = `${t.play.proposed(names([open.proposerId]), open.count)} ${waitingFor(open.accepted)}`
+      else prompt = t.play.proposed(names([open.proposerId]), open.count)
       if (me) {
         actions = (
           <div className="grid grid-cols-2 gap-2">
@@ -272,7 +274,7 @@ export function Table(props: Props) {
         prompt = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
         pickHand = true
       } else {
-        prompt = trick.turnId ? t.play.turnOf(nameOf(trick.turnId)) : ''
+        prompt = trick.turnId ? t.play.turnOf(markName(nameOf(trick.turnId))) : ''
       }
       if (me) {
         const allowed = mine && selected.length > 0 && checkPlay(trick, me, hand, selected) === null
@@ -357,6 +359,9 @@ export function Table(props: Props) {
           <span className="font-semibold">{nameOf(recorded.winnerId)}</span> <span className="tabular font-bold">{fmtMoney(recorded.amount)}</span>
         </p>
       )}
+      {game.phase === 'over' && game.result && (
+        <TieBreak seats={game.seats} scores={game.result.scores} leaderId={game.result.lastTrickLeaderId} nameOf={nameOf} />
+      )}
 
       {/* The same as people watching see: standings and the money chart, then round by round. */}
       {session && session.rounds.length > 0 && (
@@ -384,10 +389,10 @@ export function Table(props: Props) {
           {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
           {waiting ? (
             <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
-              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} {prompt}
+              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
             </p>
           ) : (
-            <p className="font-medium">{busy ? t.play.sending : prompt}</p>
+            <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
           )}
         </div>
         {offered.length > 0 && (
@@ -473,20 +478,22 @@ function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string |
 
 /**
  * Sounds for what happens at the table: a whoosh when cards are dealt or
- * traded into this hand, a snap when cards are played or discarded, and a ping when the
+ * traded into this hand, a snap when cards are played or discarded, two
+ * falling notes when a suggested open trade is declined, and a ping when the
  * game starts waiting for this player: their turn in a trick, the first trade
  * to choose or discard for, an open trade to agree to or take from, or saying
  * they are ready to play.
  */
 function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: string | null, hand: Card[] | null) {
-  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; waiting: string | null } | null>(null)
+  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; refusedBy: string | null; waiting: string | null } | null>(null)
   // Cards are heard as the table shows them, one play at a time.
   const played = shown.seats.reduce((n, id) => n + playedBy(shown, id).length, 0)
   const waiting = waitingKey(lobby, game, me)
   const discarded = game.discardSize ?? 0
+  const refusedBy = game.refusedBy ?? null
   useEffect(() => {
     const before = prev.current
-    prev.current = { hand, played, discarded, waiting }
+    prev.current = { hand, played, discarded, refusedBy, waiting }
     // Nothing on the first render: opening the page is not an event.
     if (!before) return
     // New cards in the hand: a new deal or a trade. The lobby and the hand arrive separately, so only the hand counts.
@@ -495,6 +502,10 @@ function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: s
     // Cards played, or thrown on the discard pile in a trade.
     else if (played > before.played) playCard(SLIDE_MS / 1000 - 0.1)
     else if (discarded > before.discarded) playCard()
-    if (waiting && waiting !== before.waiting) playTurn()
-  }, [hand, played, discarded, waiting])
+    // Cleared when the next trade is suggested, so the same player declining again is heard too.
+    const declined = refusedBy !== null && refusedBy !== before.refusedBy
+    if (declined) playDeclined()
+    // Whoever was not ready is asked again after a declined trade; the ping waits so both are heard.
+    if (waiting && waiting !== before.waiting) playTurn(declined ? DECLINED_LENGTH : 0)
+  }, [hand, played, discarded, refusedBy, waiting])
 }

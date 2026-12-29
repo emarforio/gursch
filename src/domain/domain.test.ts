@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dealCap, decksOf, firstDeal, maxDeal, nextDeal } from './deal'
 import { evaluateFormula, FormulaError, validateFormula } from './formula'
 import { balances, roundAmount, settleUp } from './ledger'
-import { clockwiseDistance, isValidScore, needsLastTrickLeader, resolveRound } from './scoring'
+import { clockwiseDistance, isValidScore, needsLastTrickLeader, resolveRound, tieBreaks } from './scoring'
 import type { Round } from './types'
 
 const seats = ['a', 'b', 'c', 'd']
@@ -162,5 +162,27 @@ describe('ledger', () => {
     expect(settleUp({ a: 0, b: 0 })).toEqual([])
     const t = settleUp({ a: 10.5, b: -4.25, c: -6.25 })
     expect(t.reduce((s, x) => s + x.amount, 0)).toBe(10.5)
+  })
+})
+
+describe('tieBreaks', () => {
+  it('gives nothing when no score is shared', () => {
+    expect(tieBreaks(seats, { a: 5, b: 2, c: 14, d: 9 }, 'a')).toEqual({ low: null, high: null })
+  })
+
+  it('lists the tied players from the leader of the last trick, clockwise', () => {
+    expect(tieBreaks(seats, { a: 3, b: 13, c: 13, d: 3 }, 'c')).toEqual({
+      low: { score: 3, tied: ['d', 'a'], decidedId: 'd' },
+      high: { score: 13, tied: ['c', 'b'], decidedId: 'b' },
+    })
+  })
+
+  it('gives only the tie that was needed', () => {
+    expect(tieBreaks(seats, { a: 3, b: 13, c: 13, d: 4 }, 'a')).toEqual({ low: null, high: { score: 13, tied: ['b', 'c'], decidedId: 'c' } })
+  })
+
+  it('handles everyone sharing one score', () => {
+    const tie = { score: 7, tied: ['b', 'c', 'd', 'a'] }
+    expect(tieBreaks(seats, { a: 7, b: 7, c: 7, d: 7 }, 'b')).toEqual({ low: { ...tie, decidedId: 'b' }, high: { ...tie, decidedId: 'a' } })
   })
 })

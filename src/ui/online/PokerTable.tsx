@@ -6,7 +6,7 @@ import { fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
 import type { Play } from '../../domain/game/playback'
 import type { Trick } from '../../domain/game/trick'
-import { resolveRound } from '../../domain/scoring'
+import { resolveRound, tieBreaks } from '../../domain/scoring'
 import { sessionTotals } from '../../domain/session'
 import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -187,6 +187,15 @@ type Status = { kind: 'todo' | 'wait' | 'done'; label: string }
 
 type Vote = 'up' | 'down'
 
+type TieMark = 'won' | 'lost' | 'tied'
+
+function tieMark({ low, high }: ReturnType<typeof tieBreaks>, id: string): TieMark | null {
+  // Everyone can share one score, so who it decided for comes before who shared it.
+  if (low?.decidedId === id) return 'won'
+  if (high?.decidedId === id) return 'lost'
+  return low?.tied.includes(id) || high?.tied.includes(id) ? 'tied' : null
+}
+
 /** How long a thumb up or down stays by a player who has just agreed to or refused an open trade. */
 const VOTE_SHOWN_MS = 2000
 
@@ -266,6 +275,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const size: CardSize = large ? 'sm' : 'xs'
   const turn = turnOf(game)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
+  const ties = game.phase === 'over' && game.result ? tieBreaks(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
+  const tied = ties !== null && (ties.low !== null || ties.high !== null)
   const totals = session ? sessionTotals(session) : {}
   const votes = useVotes(game)
   const emotes = useEmotes(code, me)
@@ -368,6 +379,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                 status={statusOf(game, id, t)}
                 vote={votes[id] ?? null}
                 result={outcome?.winnerId === id ? 'won' : outcome?.loserId === id ? 'lost' : null}
+                tie={ties && tieMark(ties, id)}
+                startedLast={tied && game.result?.lastTrickLeaderId === id}
                 style={seatStyle(place)}
                 right={place.side === 'right'}
                 small={players > 8 || (!roomy && place.side !== null)}
@@ -430,6 +443,10 @@ type SeatProps = {
   vote: Vote | null
   /** At the end of a round: whether this player won or lost it. */
   result: 'won' | 'lost' | null
+  /** At the end of a round with a tie: whether this player shared the score, and won or lost the round on it. */
+  tie: TieMark | null
+  /** Whether this player started the last trick, from whom a tie was decided. */
+  startedLast: boolean
   style: CSSProperties
   /** At the right side, where a mark at the corner must not reach past the screen. */
   right: boolean
@@ -441,7 +458,7 @@ type SeatProps = {
 }
 
 /** A player's place at the table: avatar, name, cards in hand or score, and what everyone can see. */
-function Seat({ id, name, emoji, game, balance, status, vote, result, style, right, small, minWidth, onOpen, seatRef }: SeatProps) {
+function Seat({ id, name, emoji, game, balance, status, vote, result, tie, startedLast, style, right, small, minWidth, onOpen, seatRef }: SeatProps) {
   const t = useT()
   const trick = game.phase === 'play' ? game.trick : null
   const turn = turnOf(game) === id
@@ -469,6 +486,13 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, style, rig
       style={{ ...style, minWidth }}
     >
       {starterOf(game) === id && <span className={`${pill} ${amber} -top-2.5`}>{t.play.starts}</span>}
+      {/* Whom a tie is counted from. */}
+      {startedLast && <span className={`${pill} ${amber} -top-2.5`}>{t.tie.startedMark}</span>}
+      {tie && (
+        <span className={`${pill} -bottom-2.5 ${tie === 'tied' ? 'bg-surface text-text ring-1 ring-black/15' : `${amber} ring-2 ring-amber-500`}`}>
+          {tie === 'won' ? t.tie.wonMark : tie === 'lost' ? t.tie.lostMark : t.tie.tiedMark}
+        </span>
+      )}
       {result && (
         <span aria-hidden className={`absolute -top-4 ${right ? '-right-2' : '-right-4'} text-3xl leading-none drop-shadow`}>
           {result === 'won' ? '👑' : '😢'}

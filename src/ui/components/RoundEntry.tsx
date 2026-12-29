@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { Button } from './Button'
 import { Segmented, Stepper } from './Controls'
 import { Icon } from './Icon'
+import { TieBreak } from './TieBreak'
 
 const NUMBER_CARDS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 const FACE_CARDS = [11, 12, 13, 14]
@@ -232,12 +233,12 @@ export function RoundEntry({ seats, person, formula, cards, decks, initial, save
                 </p>
               )}
               {tie && leaderId && (
-                <p className="mt-1 text-sm text-muted">
-                  {t.entry.tieDecided(person(leaderId).name)}{' '}
-                  <button className="underline" onClick={() => setLeaderId(undefined)}>
+                <>
+                  <TieBreak seats={seats} scores={scores} leaderId={leaderId} nameOf={(id) => person(id).name} />
+                  <button className="mt-2 text-sm text-muted underline" onClick={() => setLeaderId(undefined)}>
                     {t.entry.change}
                   </button>
-                </p>
+                </>
               )}
               <Button variant="primary" className="mt-3 flex w-full items-center justify-center gap-2" disabled={amount === null} onClick={save}>
                 <Icon name="check" />

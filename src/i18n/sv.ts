@@ -13,7 +13,8 @@ const FACE_LETTERS: Record<number, string> = { 11: 'Kn', 12: 'D', 13: 'K', 14: '
 const playersAndSessions = (p: number, s: number) => [p > 0 && players(p), s > 0 && sessions(s)].filter(Boolean).join(' och ')
 
 /** Swedish genitive: Anna → Annas, Lars → Lars. */
-const genitive = (name: string) => (/[sxz]$/i.test(name) ? name : `${name}s`)
+// A name may end with the mark from `markName`, which is not part of it.
+const genitive = (name: string) => (/[sxz]\u2069?$/i.test(name) ? name : `${name}s`)
 
 export const sv: Dictionary = {
   common: {
@@ -90,7 +91,6 @@ export const sv: Dictionary = {
     tieQuestion: 'Det är lika. Vem spelade ut i sista sticket?',
     formulaError: (problem) => `Pengaformeln gav ett fel: ${problem}. Ändra den i sessionens inställningar.`,
     formulaFailed: 'Formeln gick inte att räkna ut',
-    tieDecided: (name) => `Lika avgjort från ${name}, som spelade ut i sista sticket.`,
     change: 'Ändra',
     finishedOn: 'Slutade på',
     finish: 'Avslut',
@@ -352,6 +352,21 @@ export const sv: Dictionary = {
     '🤡': 'Clown',
     '🐔': 'Fegis',
     '🍀': 'Ren tur',
+  },
+
+  tie: {
+    title: 'Särskiljning',
+    won: (name) => `${name} vinner på särskiljning`,
+    lost: (name) => `${name} förlorar på särskiljning`,
+    tiedLow: (names, score) => `Delad lägsta poäng, ${score}: ${names}.`,
+    tiedHigh: (names, score) => `Delad högsta poäng, ${score}: ${names}.`,
+    startedLast: (name) => `${name} spelade ut i sista sticket, vilket räknas som närmast.`,
+    closest: (name, leader) => `Räknat medurs sitter ${name} närmast ${leader}, som spelade ut i sista sticket.`,
+    furthest: (name, leader) => `Räknat medurs sitter ${name} längst från ${leader}, som spelade ut i sista sticket.`,
+    wonMark: 'vann lika',
+    lostMark: 'förlorade lika',
+    tiedMark: 'lika',
+    startedMark: 'började',
   },
 
   play: {

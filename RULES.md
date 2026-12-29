@@ -165,6 +165,6 @@ Where these rules leave something open, the app plays it like this:
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
 - **A doffel, troffel, foffel or larger set that takes the lead** in a trick is celebrated on the table, more the larger it is.
 - **Cards played at the same time**, such as the whole last trick, are shown one player at a time.
-- **At the end of a round** the winner gets a crown and the loser a sad face.
+- **At the end of a round** the winner gets a crown and the loser a sad face. If a tie decided it, the tied players are marked, and the reason is explained below the table.
 - **With one card each**, everyone looks at their card and presses "Ready to play". Then the cards are shown one by one, starting with the player who starts.
 - **When you have no choice**, for example with your last card, the app plays your cards for you.

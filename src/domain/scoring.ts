@@ -65,3 +65,16 @@ export function resolveRound(seats: string[], scores: Scores, lastTrickLeaderId?
   const loserId = highest.reduce((worst, id) => (dist(id) > dist(worst) ? id : worst))
   return { winnerId, loserId }
 }
+
+/** A shared lowest or highest score: who shared it, closest to the leader of the last trick first, and who won or lost because of it. */
+export type Tie = { score: number; tied: string[]; decidedId: string }
+
+/** The ties behind a round's winner (`low`) and loser (`high`), null where the score was not shared. */
+export function tieBreaks(seats: string[], scores: Scores, lastTrickLeaderId: string): { low: Tie | null; high: Tie | null } {
+  const { lowest, highest } = extremes(seats, scores)
+  const { winnerId, loserId } = resolveRound(seats, scores, lastTrickLeaderId)!
+  const dist = (id: string) => clockwiseDistance(seats, lastTrickLeaderId, id)
+  const tie = (ids: string[], decidedId: string): Tie | null =>
+    ids.length > 1 ? { score: scoreOf(scores, decidedId), tied: [...ids].sort((a, b) => dist(a) - dist(b)), decidedId } : null
+  return { low: tie(lowest, winnerId), high: tie(highest, loserId) }
+}
