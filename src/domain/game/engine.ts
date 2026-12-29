@@ -103,6 +103,8 @@ export type Action =
   | { type: 'chooseTrade'; cards: Card[] }
   | { type: 'discard'; cards: Card[] }
   | { type: 'ready' }
+  /** Takes back being ready, such as to think about an open trade, as long as play has not started. */
+  | { type: 'unready' }
   /** No more open trades this round: play starts at once, whoever is ready. */
   | { type: 'veto' }
   | { type: 'propose'; count: number }
@@ -395,6 +397,12 @@ export function apply(state: GameState, playerId: string, action: Action, random
       need('openTrade')
       if (!s.ready.includes(playerId)) s.ready.push(playerId)
       if (s.seats.every((id) => s.ready.includes(id))) startPlay(s)
+      return s
+    }
+
+    case 'unready': {
+      need('openTrade')
+      s.ready = s.ready.filter((id) => id !== playerId)
       return s
     }
 

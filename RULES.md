@@ -154,7 +154,7 @@ When everyone has something to do at once, such as pressing "Ready to play", eac
 Where these rules leave something open, the app plays it like this:
 
 - **Throwing a weak hand** is possible only while the player who starts is choosing the first trade. So it cannot be done in rounds of one or two cards. The new hand has no face-up card.
-- **Open trades** can be suggested by anyone, one at a time, until everyone has pressed "Ready to play". Each number of cards can be suggested only once until an open trade is made. An open trade can be at most as many cards as you hold. If a suggested trade is refused, whoever was ready stays ready. The player who suggested a trade is marked at the table, and everyone who agrees or says no gets a thumb up or down for a moment.
+- **Open trades** can be suggested by anyone, one at a time, until everyone has pressed "Ready to play". Each number of cards can be suggested only once until an open trade is made. An open trade can be at most as many cards as you hold. If a suggested trade is refused, whoever was ready stays ready. You can take back being ready until play starts. The player who suggested a trade is marked at the table, and everyone who agrees or says no gets a thumb up or down for a moment.
 - **Vetoing open trades:** once you are ready you can veto open trades. No more can then be suggested in that round, and play starts at once, even if others have not pressed "Ready to play". The player who vetoed is marked during the first trick.
 - **When the deck runs out**, the discard pile is shuffled and becomes the new deck.
 - **After a round** there are a few seconds before the next one can be dealt, so everyone sees how it ended.

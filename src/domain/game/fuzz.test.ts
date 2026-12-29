@@ -38,7 +38,10 @@ function randomAction(s: GameState, id: string, random: () => number): Action | 
       const max = maxOpenTrade({ ...s, cardsLeft: s.deck.length + s.discard.length })
       const counts = s.vetoedBy ? [] : Array.from({ length: max }, (_, i) => i + 1).filter((n) => !s.suggested.includes(n))
       if (counts.length > 0 && random() < 0.15) return { type: 'propose', count: pick(counts, random) }
-      if (s.ready.includes(id)) return !s.vetoedBy && random() < 0.05 ? { type: 'veto' } : null
+      if (s.ready.includes(id)) {
+        if (random() < 0.05) return { type: 'unready' }
+        return !s.vetoedBy && random() < 0.05 ? { type: 'veto' } : null
+      }
       return { type: 'ready' }
     }
     case 'openVote':
