@@ -15,6 +15,7 @@ import { BottomBar } from '../components/BottomBar'
 import { TieBreak } from '../components/TieBreak'
 import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
+import { Fold } from '../components/Fold'
 import { Icon } from '../components/Icon'
 import { ScoreTable } from '../components/ScoreTable'
 import { MoneyChart, Standings } from '../components/SessionStats'
@@ -430,23 +431,22 @@ export function Table(props: Props) {
   )
   // The same as people watching see: standings and the money chart, then round by round.
   const played = session !== null && session.rounds.length > 0
+  // Each part can be folded away, as not everyone cares for all of them.
   const standings = session && (
     <div className="flex flex-col gap-4">
-      <Standings session={session} person={person} />
-      {played && <MoneyChart session={session} person={person} />}
+      <Standings session={session} person={person} foldable />
+      {played && <MoneyChart session={session} person={person} foldable />}
     </div>
   )
   const scores = session && (
-    <>
-      <h2 className="mb-2 font-semibold">{t.common.scores}</h2>
+    <Fold id="scores" title={t.common.scores}>
       <ScoreTable session={session} person={person} />
-    </>
+    </Fold>
   )
   const settle = session && (
-    <>
-      <h2 className="mt-6 mb-2 font-semibold">{t.common.settleUp}</h2>
+    <Fold id="settle" title={t.common.settleUp} className="mt-6">
       <SettleUp session={session} person={person} />
-    </>
+    </Fold>
   )
   const host = (
     <>
@@ -459,29 +459,29 @@ export function Table(props: Props) {
     </>
   )
 
-  // On a wide screen everything lies side by side and the page itself does not scroll. The table keeps its place from the
-  // first round on, so the standings are there before anyone has a score. Where there is room the scores get a column of
-  // their own. A column with more than fits scrolls by itself.
+  // On a wide screen everything lies side by side and the page itself does not scroll. The table is in the middle, with the
+  // scores on its left and the standings on its right, and keeps its place from the first round on. Where there is no room
+  // for that the table has all but one column on the right. A column with more than fits scrolls by itself.
   if (wide) {
     // `relative` keeps text for screen readers, which is placed absolutely, from making the page itself scroll.
     const column = 'relative min-h-0 overflow-x-hidden overflow-y-auto [scrollbar-width:thin]'
-    const tall = 'min-[100rem]:relative min-[100rem]:min-h-0 min-[100rem]:overflow-y-auto [scrollbar-width:thin]'
+    const side = 'min-[80rem]:relative min-[80rem]:min-h-0 min-[80rem]:overflow-x-hidden min-[80rem]:overflow-y-auto [scrollbar-width:thin]'
     return (
-      <div data-wide className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] grid-rows-[minmax(0,1fr)] gap-6 min-[100rem]:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,3fr)]">
+      <div data-wide className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_20rem] grid-rows-[minmax(0,1fr)] gap-6 min-[80rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
         {/* Reaches out over the page's padding and has its own, as BottomBar expects of what it sticks to. */}
-        <div className={`-mx-4 -my-5 [scrollbar-gutter:stable] ${column}`}>
+        <div className={`-mx-4 -my-5 [scrollbar-gutter:stable_both-edges] min-[80rem]:order-2 ${column}`}>
           <section className="flex min-h-full flex-col px-4 py-5">
             {table}
             {bar}
           </section>
         </div>
-        <div className={`${column} min-[100rem]:contents`}>
-          <div className={tall}>
-            {standings}
+        <div className={`${column} min-[80rem]:contents`}>
+          <div className={`min-[80rem]:order-3 ${side}`}>{standings}</div>
+          <div className={`mt-6 min-[80rem]:order-1 min-[80rem]:mt-0 ${side}`}>
+            {played && scores}
             {played && settle}
             {host}
           </div>
-          <div className={`mt-6 min-[100rem]:mt-0 ${tall}`}>{played && scores}</div>
         </div>
       </div>
     )
