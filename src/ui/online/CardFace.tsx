@@ -16,6 +16,8 @@ type Props = {
   fresh?: boolean
   onClick?: () => void
   disabled?: boolean
+  /** On the table after an open trade: whether the player took this card or left it. */
+  mark?: 'taken' | 'left'
 }
 
 const boxes: Record<CardSize, string> = {
@@ -36,15 +38,17 @@ const corners = {
  * in Gursch; the suit is shown so the cards look like cards. The value sits in
  * the top left corner so it stays readable when cards overlap.
  */
-export function CardFace({ card, size = 'lg', selected, fresh, onClick, disabled }: Props) {
+export function CardFace({ card, size = 'lg', selected, fresh, onClick, disabled, mark }: Props) {
   const t = useT()
   const value = valueOf(card)
   const suit = SUITS[suitOf(card)]
   const red = suitOf(card) === 1 || suitOf(card) === 2
   const label = t.common.faceCards[value] ?? String(value)
-  const name = fresh ? `${label}, ${t.play.newCard}` : label
+  const name = fresh ? `${label}, ${t.play.newCard}` : mark ? `${label}, ${mark === 'taken' ? t.play.takenCard : t.play.leftCard}` : label
   const lift = selected ? '-translate-y-3 ring-3 ring-accent shadow-lg' : fresh ? 'ring-2 ring-amber-400 shadow-sm' : 'ring-1 ring-black/15 shadow-sm'
-  const cls = `relative block shrink-0 select-none bg-card transition-transform ${red ? 'text-card-red' : 'text-card-text'} ${boxes[size]} ${lift}`
+  // A card that was left is shaded like one that cannot be picked in the hand, and never see-through.
+  const marked = mark === 'taken' ? '-translate-y-1 ring-2 ring-amber-400' : mark === 'left' ? 'ring-1 ring-black/40 brightness-60 grayscale' : ''
+  const cls = `relative block shrink-0 select-none bg-card transition-transform ${red ? 'text-card-red' : 'text-card-text'} ${boxes[size]} ${marked || lift}`
   const content =
     size === 'lg' ? (
       <>

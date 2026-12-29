@@ -159,7 +159,7 @@ Där reglerna ovan lämnar något öppet spelar appen så här:
 - **När leken tar slut** blandas slänghögen och blir den nya leken.
 - **Efter en runda** dröjer det några sekunder innan nästa kan delas ut, så att alla ser hur den slutade.
 - **Det uppvända kortet från given** ligger på bordet framför varje spelare bara tills det första bytet är bestämt (med två kort var, tills ett öppet byte görs eller spelet börjar). Sedan får man komma ihåg det.
-- **Efter ett öppet byte** ligger korten som varje spelare tog framför dem, märkta med hur många de tog, eller inget, tills nästa öppna byte föreslås eller spelet börjar.
+- **Efter ett öppet byte** ligger de kort som delades ut uppvända kvar framför varje spelare: de som togs är upplyfta och inramade, och de som inte togs är grå. En märkning visar hur många spelaren tog, eller inget. De ligger kvar tills nästa öppna byte föreslås eller spelet börjar.
 - **Fler kort än sticket kräver** får bara spelas som en kombination som är lika med eller slår ribban. Det går även vid påfyllnad, så länge du är kvar i sticket. Ett stick tar aldrig mer än fyra kort per kortlek från varje spelare: fyra med en kortlek, åtta med två.
 - **Olika kort som alla är lika med eller slår ribban**, till exempel en knekt och en dam mot två tior, håller dig kvar i sticket, men tar inte ledningen och höjer inte ribban. Den som spelade kombinationen leder fortfarande.
 - **Ett påfyllnadskort** som är lika med eller slår ribban leder sticket, och dess valör blir den nya ribban. En spelare som redan är ute ur sticket måste ändå följa regeln men kan inte vinna det.

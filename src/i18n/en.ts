@@ -446,6 +446,8 @@ export const en = {
     thisTrick: 'This trick',
     tookIt: 'took it',
     tookOpen: (n: number) => (n === 0 ? 'took none' : `took ${n}`),
+    takenCard: 'taken',
+    leftCard: 'left',
     // Where each player is in a step everyone takes at once
     statusChoosing: 'choosing',
     statusWaitingCards: 'waiting for cards',

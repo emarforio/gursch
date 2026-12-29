@@ -56,15 +56,22 @@ function takenOf(game: PublicGame, id: string): Card[] | undefined {
   return undefined
 }
 
+/** The cards dealt face up to a player in an open trade, for as long as they are shown: also once the player has picked. */
+function offeredOf(game: PublicGame, id: string): Card[] | undefined {
+  if (game.phase === 'openTake') return game.open?.offered[id]
+  if (game.phase === 'openTrade') return game.lastOpen?.offered[id]
+  return undefined
+}
+
 /**
  * The cards lying on the felt in front of a player, lowest first: the cards
- * dealt face up to them in an open trade, the ones they took from it, their
- * cards in the trick, or the face-up card of the deal.
+ * dealt face up to them in an open trade, their cards in the trick, or the
+ * face-up card of the deal.
  */
 function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[] {
-  const taken = takenOf(game, id)
-  if (!taken && game.phase === 'openTake') return sortCards(game.open?.offered[id] ?? [])
-  if (taken) return sortCards(taken)
+  // All of them stay when the player has picked, as the ones they took alone look like the ones that are left.
+  const offered = offeredOf(game, id)
+  if (offered) return sortCards(offered)
   const played = shown?.plays[id] ?? []
   if (played.length > 0) return sortCards(played)
   const faceUp = faceUpOf(game, id)
@@ -337,6 +344,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
           const took = game.phase === 'play' && placed?.playerId !== id && shown?.holderId === id && (shown.plays[id]?.length ?? 0) > 0
           const open = () => setViewing(id)
           const place = placeAt(i)
+          // The player opposite has the tag of their seat above their cards, so what they took is written below.
+          const tagBelow = place.side === null && place.cards[1] < 0
           return (
             <div key={id}>
               {(cards.length > 0 || taken) && (
@@ -345,13 +354,13 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                   onClick={open}
                   aria-label={t.play.seatPlays(name)}
                   // Above the seats: where a long name leaves too little room, a card covers its empty edge and not the other way round.
-                  className="absolute z-1 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
+                  className={`absolute z-1 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${taken ? 'gap-1.5' : 'gap-0.5'}`}
                   style={fromMiddle(place.cards)}
                 >
                   {/* What the player took in an open trade, so nobody misses whether they took anything. */}
                   {taken && (
                     <span
-                      className={`rounded-full px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap ${taken.length > 0 ? 'bg-amber-300 text-black' : 'bg-surface text-text ring-1 ring-black/15'}`}
+                      className={`rounded-full px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap ${tagBelow ? 'absolute top-full' : ''} ${taken.length > 0 ? 'bg-amber-300 text-black' : 'bg-surface text-text ring-1 ring-black/15'}`}
                     >
                       {t.play.tookOpen(taken.length)}
                     </span>
@@ -366,7 +375,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                           className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
                           style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length, players) : undefined) }}
                         >
-                          <CardFace card={c} size={size} />
+                          <CardFace card={c} size={size} mark={taken && (taken.includes(c) ? 'taken' : 'left')} />
                         </span>
                       ))}
                     </span>
