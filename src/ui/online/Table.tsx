@@ -10,6 +10,7 @@ import { SLIDE_MS } from '../../domain/game/playback'
 import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
 import type { Dictionary } from '../../i18n'
 import { useT } from '../../i18n'
+import { BoldNames, markName } from '../components/BoldNames'
 import { BottomBar } from '../components/BottomBar'
 import { TieBreak } from '../components/TieBreak'
 import { Button } from '../components/Button'
@@ -109,7 +110,7 @@ export function Table(props: Props) {
   }, [step])
 
   const person = (id: string) => ({ id, name: nameOf(id) })
-  const names = (ids: string[]) => ids.map((id) => (id === me ? t.play.you : nameOf(id))).join(', ')
+  const names = (ids: string[]) => ids.map((id) => markName(id === me ? t.play.you : nameOf(id))).join(', ')
   const waitingFor = (done: string[]) => t.play.waitingFor(names(game.seats.filter((id) => !done.includes(id))))
   const card = (c: Card) => t.common.card(valueOf(c))
   const recorded = session && session.rounds.length >= lobby.round ? session.rounds[lobby.round - 1] : undefined
@@ -129,7 +130,7 @@ export function Table(props: Props) {
   switch (game.phase) {
     case 'firstTrade': {
       const leads = game.leaderId === me
-      prompt = leads ? t.play.youStart : t.play.starterChooses(nameOf(game.leaderId))
+      prompt = leads ? t.play.youStart : t.play.starterChooses(markName(nameOf(game.leaderId)))
       // The starter picks the cards to trade straight away; how many they pick is what everyone trades.
       pickHand = leads
       actions = (
@@ -179,7 +180,7 @@ export function Table(props: Props) {
       const ready = me !== null && game.ready.includes(me)
       const single = game.cardsDealt === 1
       const vetoed = game.vetoedBy ?? null
-      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(vetoed === me ? t.play.you : nameOf(vetoed)) : t.play.openPrompt
+      prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(names([vetoed])) : t.play.openPrompt
       const max = maxOpenTrade(game)
       const canSuggest = !vetoed && max > (game.suggested ?? []).filter((n) => n <= max).length
       if (me) {
@@ -231,8 +232,8 @@ export function Table(props: Props) {
       const open = game.open!
       const agreed = me !== null && open.accepted.includes(me)
       if (open.proposerId === me) prompt = `${t.play.youProposed(open.count)} ${waitingFor(open.accepted)}`
-      else if (agreed || !me) prompt = `${t.play.proposed(nameOf(open.proposerId), open.count)} ${waitingFor(open.accepted)}`
-      else prompt = t.play.proposed(nameOf(open.proposerId), open.count)
+      else if (agreed || !me) prompt = `${t.play.proposed(names([open.proposerId]), open.count)} ${waitingFor(open.accepted)}`
+      else prompt = t.play.proposed(names([open.proposerId]), open.count)
       if (me) {
         actions = (
           <div className="grid grid-cols-2 gap-2">
@@ -273,7 +274,7 @@ export function Table(props: Props) {
         prompt = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
         pickHand = true
       } else {
-        prompt = trick.turnId ? t.play.turnOf(nameOf(trick.turnId)) : ''
+        prompt = trick.turnId ? t.play.turnOf(markName(nameOf(trick.turnId))) : ''
       }
       if (me) {
         const allowed = mine && selected.length > 0 && checkPlay(trick, me, hand, selected) === null
@@ -388,10 +389,10 @@ export function Table(props: Props) {
           {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
           {waiting ? (
             <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
-              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} {prompt}
+              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
             </p>
           ) : (
-            <p className="font-medium">{busy ? t.play.sending : prompt}</p>
+            <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
           )}
         </div>
         {offered.length > 0 && (

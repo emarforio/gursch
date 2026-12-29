@@ -13,7 +13,8 @@ const FACE_LETTERS: Record<number, string> = { 11: 'Kn', 12: 'D', 13: 'K', 14: '
 const playersAndSessions = (p: number, s: number) => [p > 0 && players(p), s > 0 && sessions(s)].filter(Boolean).join(' och ')
 
 /** Swedish genitive: Anna → Annas, Lars → Lars. */
-const genitive = (name: string) => (/[sxz]$/i.test(name) ? name : `${name}s`)
+// A name may end with the mark from `markName`, which is not part of it.
+const genitive = (name: string) => (/[sxz]\u2069?$/i.test(name) ? name : `${name}s`)
 
 export const sv: Dictionary = {
   common: {
