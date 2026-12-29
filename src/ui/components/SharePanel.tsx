@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
 import { useStore } from '../../data/store'
@@ -8,17 +9,10 @@ import { titleOf } from '../format'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
-/**
- * Turns live sharing of a session on and off and shows the link to send.
- * `bare` leaves out the panel's own box, for use inside the share dialog.
- */
-export function SharePanel({ session, bare = false }: { session: Session; bare?: boolean }) {
-  const user = useStore((s) => s.user)
-  const repo = useStore((s) => s.repo)
+/** The link to the live view of a shared session, and what can be done with it. Without `onStop` it cannot be taken back. */
+export function ShareLink({ session, onStop }: { session: Session; onStop?: () => void }) {
   const t = useT()
   const [copied, setCopied] = useState(false)
-  if (!firebaseConfigured) return null
-
   const url = `${window.location.origin}/s/${session.id}`
 
   async function copy() {
@@ -38,6 +32,52 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
       // The share sheet was dismissed.
     }
   }
+
+  return (
+    <>
+      <p className="mt-1 text-muted">{t.share.anyoneCan}</p>
+      <p className="mt-3 select-all break-all rounded-lg bg-bg px-3 py-2 text-sm">{url}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" className="flex items-center gap-1.5" onClick={copy}>
+          <Icon name={copied ? 'check' : 'copy'} size={16} />
+          {copied ? t.share.copied : t.share.copyLink}
+        </Button>
+        {typeof navigator.share === 'function' && (
+          <Button size="sm" className="flex items-center gap-1.5" onClick={send}>
+            <Icon name="share" size={16} />
+            {t.share.send}
+          </Button>
+        )}
+        {/* A new tab, so the scores being kept stay open. */}
+        <a
+          href={`/s/${session.id}`}
+          target="_blank"
+          rel="noopener"
+          className="flex h-9 items-center gap-1.5 rounded-lg bg-sunken px-3 text-sm font-medium"
+        >
+          <Icon name="watch" size={16} />
+          {t.share.open}
+        </a>
+        {onStop && (
+          <Button size="sm" className="flex items-center gap-1.5" onClick={onStop}>
+            <Icon name="close" size={16} />
+            {t.share.stop}
+          </Button>
+        )}
+      </div>
+    </>
+  )
+}
+
+/**
+ * Turns live sharing of a session on and off and shows the link to send.
+ * `bare` leaves out the panel's own box, for use inside the share dialog.
+ */
+export function SharePanel({ session, bare = false }: { session: Session; bare?: boolean }) {
+  const user = useStore((s) => s.user)
+  const repo = useStore((s) => s.repo)
+  const t = useT()
+  if (!firebaseConfigured) return null
 
   return (
     <div className={bare ? '' : 'mt-6 rounded-xl bg-surface p-3'}>
@@ -60,43 +100,14 @@ export function SharePanel({ session, bare = false }: { session: Session; bare?:
           </Button>
         </>
       ) : (
-        <>
-          <p className="mt-1 text-muted">{t.share.anyoneCan}</p>
-          <p className="mt-3 select-all break-all rounded-lg bg-bg px-3 py-2 text-sm">{url}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" className="flex items-center gap-1.5" onClick={copy}>
-              <Icon name={copied ? 'check' : 'copy'} size={16} />
-              {copied ? t.share.copied : t.share.copyLink}
-            </Button>
-            {typeof navigator.share === 'function' && (
-              <Button size="sm" className="flex items-center gap-1.5" onClick={send}>
-                <Icon name="share" size={16} />
-                {t.share.send}
-              </Button>
-            )}
-            {/* A new tab, so the scores being kept stay open. */}
-            <a
-              href={`/s/${session.id}`}
-              target="_blank"
-              rel="noopener"
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-sunken px-3 text-sm font-medium"
-            >
-              <Icon name="watch" size={16} />
-              {t.share.open}
-            </a>
-            <Button size="sm" className="flex items-center gap-1.5" onClick={() => repo.patchSession(session, { shared: false })}>
-              <Icon name="close" size={16} />
-              {t.share.stop}
-            </Button>
-          </div>
-        </>
+        <ShareLink session={session} onStop={() => repo.patchSession(session, { shared: false })} />
       )}
     </div>
   )
 }
 
-/** The share panel in a dialog, so the link can be had from the game without leaving it. */
-export function ShareDialog({ session, onClose }: { session: Session; onClose: () => void }) {
+/** Sharing in a dialog, so the link can be had from the game without leaving it. */
+export function ShareDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
@@ -112,7 +123,7 @@ export function ShareDialog({ session, onClose }: { session: Session; onClose: (
         <h2 id="share-title" className="text-lg font-bold">
           {t.share.title}
         </h2>
-        <SharePanel session={session} bare />
+        {children}
         <form method="dialog" className="mt-4">
           <button className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sunken font-medium">
             <Icon name="close" size={18} />

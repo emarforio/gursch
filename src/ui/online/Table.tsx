@@ -26,6 +26,7 @@ import { useWide } from '../wide'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
 import { RulesDialog, RulesNotice } from './Rules'
+import { ShareGame } from './ShareGame'
 import { failureText } from './useLobby'
 import { usePlayback } from './usePlayback'
 
@@ -92,6 +93,7 @@ export function Table(props: Props) {
   const [taking, setTaking] = useState<Card[]>([])
   const [suggesting, setSuggesting] = useState(false)
   const [showRules, setShowRules] = useState(false)
+  const [sharing, setSharing] = useState(false)
   // Cards of this player's that are not yet shown on the table are still in the hand.
   const hand = props.hand ? sortCards([...props.hand, ...(me ? playedBy(props.game, me).filter((c) => !playedBy(shown, me).includes(c) && !props.hand!.includes(c)) : [])]) : null
   // The scores of the round wait for its last card too.
@@ -327,9 +329,15 @@ export function Table(props: Props) {
           <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
           <p className="mt-1 text-sm text-muted">{t.play.piles(game.deckSize ?? game.cardsLeft, game.discardSize ?? 0)}</p>
         </div>
+        {/* For every player, not only the host. Someone watching already has a link. */}
+        {me && lobby.session && (
+          <Button size="sm" className="ml-auto grid w-9 shrink-0 place-items-center px-0" aria-label={t.share.title} title={t.share.title} onClick={() => setSharing(true)}>
+            <Icon name="share" size={18} />
+          </Button>
+        )}
         <Button
           size="sm"
-          className="ml-auto grid w-9 shrink-0 place-items-center px-0"
+          className={`${me ? '' : 'ml-auto '}grid w-9 shrink-0 place-items-center px-0`}
           aria-label={t.common.dealAndMoney}
           title={t.common.dealAndMoney}
           onClick={() => setShowRules(true)}
@@ -348,6 +356,7 @@ export function Table(props: Props) {
         </Button>
       </div>
 
+      {sharing && lobby.session && <ShareGame sessionId={lobby.session.id} isHost={isHost} onClose={() => setSharing(false)} />}
       {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
       {!isHost && <RulesNotice lobby={lobby} />}
 

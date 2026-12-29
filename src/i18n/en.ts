@@ -181,6 +181,7 @@ export const en = {
     send: 'Send…',
     stop: 'Stop sharing',
     open: 'Open the live view',
+    gone: 'The host has deleted this game from the history, so it cannot be shared.',
   },
 
   charts: {

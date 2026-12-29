@@ -43,6 +43,12 @@ service cloud.firestore {
                           && request.resource.data.name.size() <= 40
                         : !('lobby' in request.resource.data));
 
+      // Everyone who plays in an online game can turn sharing on. Only the owner can turn it off.
+      allow update: if takesPart()
+                    && 'lobby' in resource.data
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared'])
+                    && request.resource.data.shared == true;
+
       // Deleting removes it from everyone's history.
       allow delete: if isOwner();
     }
