@@ -146,7 +146,7 @@ lobbies/{code}/emotes/{uid}
 Security rules:
 
 - `users/{uid}/**`: read and write only when `request.auth.uid == uid`.
-- `sessions/{id}`: `get` for the accounts in `participants`, or for anyone when `shared == true`. `list` only for sessions the user is a participant of. Devices create table games only, with themselves as the one participant. Only the owner can update or delete, and never change the owner or the participants. An online game (one with `lobby`) is written by the function; its owner can only change `name` and `shared`, or delete it.
+- `sessions/{id}`: `get` for the accounts in `participants`, or for anyone when `shared == true`. `list` only for sessions the user is a participant of. Devices create table games only, with themselves as the one participant. Only the owner can update or delete, and never change the owner or the participants. An online game (one with `lobby`) is written by the function; its owner can only change `name` and `shared`, or delete it, and the other players in it can only turn `shared` on.
 
 ### localStorage layout
 
@@ -364,6 +364,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 - The cards on the table have their own place for each number of players. They are smaller with more than six players, with five or six on a phone or when someone has three cards or more on the table, and with four on a phone when someone has three or more. The hand is a row that overlaps when it does not fit.
 - The layout does not jump while playing. The bottom bar keeps fixed room for the prompt, the hand and an error line until the round is over, when it shrinks to show more of the table, and within a phase its buttons stay in place and are disabled when there is nothing to do, instead of appearing and disappearing. Getting ready, picking how many cards to suggest and voting on a suggestion take exactly the same height, as someone else's suggestion can turn one into another. The buttons then take no taps for half a second, so one meant for the buttons before is not a vote, and a player who was picking a number is back at it when the suggestion is declined. Notices sit below the table so they never push it down.
 
+- The share button at the top of the table gives every player, also guests, the link to the live view, and creates it when there is none (`ShareGame.tsx`). It is written straight to the session, which the rules allow for its participants. Only the host can stop sharing.
 - The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
 
 ### Playing back the cards

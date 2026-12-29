@@ -175,6 +175,7 @@ export const sv: Dictionary = {
     send: 'Skicka…',
     stop: 'Sluta dela',
     open: 'Öppna livevyn',
+    gone: 'Värden har tagit bort spelet från historiken, så det kan inte delas.',
   },
 
   charts: {

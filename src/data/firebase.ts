@@ -172,6 +172,14 @@ export function watchSession(id: string, cb: (session: Session | null) => void, 
   )
 }
 
+/**
+ * Turns the live view of an online game on or off. Any of its players can turn
+ * it on, also a guest, which is why this does not go through the repository.
+ */
+export async function shareGame(id: string, shared: boolean): Promise<void> {
+  await updateDoc(doc(db, 'sessions', id), { shared })
+}
+
 export type CloudRepository = Repository & { close(): void }
 
 /**

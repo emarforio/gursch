@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon'
 import { RoundEntry } from '../components/RoundEntry'
 import type { RoundResult } from '../components/RoundEntry'
 import { ScoreTable } from '../components/ScoreTable'
-import { ShareDialog } from '../components/SharePanel'
+import { ShareDialog, SharePanel } from '../components/SharePanel'
 import { peopleOf, titleOf } from '../format'
 import { useWakeLock } from '../wakeLock'
 
@@ -122,7 +122,11 @@ export function GamePage({ session }: { session: Session }) {
           {t.game.manage}
         </Link>
       </div>
-      {sharing && <ShareDialog session={session} onClose={() => setSharing(false)} />}
+      {sharing && (
+        <ShareDialog onClose={() => setSharing(false)}>
+          <SharePanel session={session} bare />
+        </ShareDialog>
+      )}
 
       <h2 className="mt-8 mb-2 truncate font-semibold">{titleOf(session)}</h2>
       <ScoreTable session={session} person={person} onPickRound={(id) => navigate(`/session/${session.id}/round/${id}`)} />
