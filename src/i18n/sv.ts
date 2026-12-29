@@ -436,6 +436,8 @@ export const sv: Dictionary = {
     thisTrick: 'Detta stick',
     tookIt: 'tog det',
     tookOpen: (n) => (n === 0 ? 'tog inget' : `tog ${n}`),
+    takenCard: 'taget',
+    leftCard: 'inte taget',
     statusChoosing: 'väljer',
     statusWaitingCards: 'väntar på kort',
     statusTraded: 'har bytt',

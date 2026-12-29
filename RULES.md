@@ -159,7 +159,7 @@ Where these rules leave something open, the app plays it like this:
 - **When the deck runs out**, the discard pile is shuffled and becomes the new deck.
 - **After a round** there are a few seconds before the next one can be dealt, so everyone sees how it ended.
 - **The face-up card of the deal** lies on the table in front of each player only until the first trade has been chosen (with two cards each, until an open trade or play starts). After that you have to remember it.
-- **After an open trade** the cards each player took lie in front of them, marked with how many they took, or none, until the next open trade is suggested or play starts.
+- **After an open trade** the cards dealt face up to each player stay in front of them: the ones they took are raised and outlined, and the ones they left are grey. A mark says how many they took, or none. They stay until the next open trade is suggested or play starts.
 - **More cards than the trick requires** may only be played as a set that matches or beats the bar. This is allowed on a top-up too, as long as you are still in the trick. A trick never takes more than four cards per deck from each player: four with one deck, eight with two.
 - **Different cards that all match or beat the bar**, such as a jack and a queen against two tens, keep you in the trick, but they do not take the lead and do not raise the bar. The player of the set still leads it.
 - **A top-up card** that matches or beats the bar leads the trick, and its value becomes the new bar. A player who is already out of the trick still has to follow the rule but cannot win it.
