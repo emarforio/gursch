@@ -11,6 +11,7 @@ import { SettleUp } from '../components/SettleUp'
 import { dateBeside, fmtMoney, peopleOf, titleOf } from '../format'
 import { useEmotes } from '../online/Emotes'
 import { useWakeLock } from '../wakeLock'
+import { useWide } from '../wide'
 
 type State = { status: 'loading' } | { status: 'missing' } | { status: 'error' } | { status: 'ok'; session: Session }
 
@@ -72,23 +73,9 @@ export function SharedPage() {
   return <Spectate session={state.session} />
 }
 
-/** A landscape screen at least as wide as a laptop. Matches the `wall` variant in index.css. */
-const WALL = '(min-width: 64rem) and (orientation: landscape)'
-
-function useWall(): boolean {
-  const [wall, setWall] = useState(() => window.matchMedia(WALL).matches)
-  useEffect(() => {
-    const query = window.matchMedia(WALL)
-    const change = () => setWall(query.matches)
-    query.addEventListener('change', change)
-    return () => query.removeEventListener('change', change)
-  }, [])
-  return wall
-}
-
 function Spectate({ session }: { session: Session }) {
   const t = useT()
-  const wall = useWall()
+  const wall = useWide()
   useWakeLock(true)
   // Larger text on a wide screen, for reading from across the room. See `html.spectate` in index.css.
   useEffect(() => {

@@ -22,6 +22,7 @@ import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
 import { DECLINED_LENGTH, playCard, playDeal, playDeclined, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
+import { useWide } from '../wide'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
 import { RulesDialog, RulesNotice } from './Rules'
@@ -317,9 +318,10 @@ export function Table(props: Props) {
     return selectable(trick, me, hand, selected)
   }, [ending, game.phase, trick, me, hand, selected])
   const soundOn = useSoundOn()
+  const wide = useWide()
 
-  return (
-    <section className="flex flex-1 flex-col">
+  const table = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
@@ -362,80 +364,134 @@ export function Table(props: Props) {
       {game.phase === 'over' && game.result && (
         <TieBreak seats={game.seats} scores={game.result.scores} leaderId={game.result.lastTrickLeaderId} nameOf={nameOf} />
       )}
-
-      {/* The same as people watching see: standings and the money chart, then round by round. */}
-      {session && session.rounds.length > 0 && (
-        <>
-          <div className="mt-6 flex flex-col gap-4">
-            <Standings session={session} person={person} />
-            <MoneyChart session={session} person={person} />
+    </>
+  )
+  const bar = (
+    <BottomBar>
+      {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
+      <div className={over ? 'mb-3' : 'mb-1 min-h-12'} role="status">
+        {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
+        {waiting ? (
+          <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
+            {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
+          </p>
+        ) : (
+          <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
+        )}
+      </div>
+      {offered.length > 0 && (
+        <div className="mb-3">
+          <h2 className="mb-1.5 text-sm text-muted">{t.play.onOffer}</h2>
+          <div className="pt-3">
+            <Fan width="3.5rem">
+              {offered.map((c) => (
+                <CardFace key={c} card={c} selected={taking.includes(c)} disabled={busy || chosen} onClick={() => setTaking(toggle(taking, c))} />
+              ))}
+            </Fan>
           </div>
-          <h2 className="mt-6 mb-2 font-semibold">{t.common.scores}</h2>
-          <ScoreTable session={session} person={person} />
-          <h2 className="mt-6 mb-2 font-semibold">{t.common.settleUp}</h2>
-          <SettleUp session={session} person={person} />
-        </>
+        </div>
       )}
+      {/* After the round there is no hand, so the bar is lower and shows more of the table. */}
+      {hand && !over && (
+        <div className="mb-1">
+          <h2 className="sr-only">{t.play.yourHand}</h2>
+          {/* Keeps the height of a card when the last one has been played. */}
+          <div className="min-h-25.5 pt-3">
+            <Fan width="3.5rem">
+              {hand.map((c) => {
+                const picked = selected.includes(c)
+                return (
+                  <CardFace
+                    key={c}
+                    card={c}
+                    selected={picked}
+                    fresh={props.fresh.includes(c)}
+                    disabled={playable !== null && !picked && !playable.has(c)}
+                    onClick={pickHand ? () => !busy && setSelected(toggle(selected, c)) : undefined}
+                  />
+                )
+              })}
+            </Fan>
+          </div>
+        </div>
+      )}
+      <p className={`text-sm text-bad ${over ? 'not-empty:mb-2' : 'mb-2 min-h-5'}`} role="alert">
+        {problem}
+      </p>
+      {actions}
+    </BottomBar>
+  )
+  // The same as people watching see: standings and the money chart, then round by round.
+  const played = session !== null && session.rounds.length > 0
+  const standings = session && (
+    <div className="flex flex-col gap-4">
+      <Standings session={session} person={person} />
+      {played && <MoneyChart session={session} person={person} />}
+    </div>
+  )
+  const scores = session && (
+    <>
+      <h2 className="mb-2 font-semibold">{t.common.scores}</h2>
+      <ScoreTable session={session} person={person} />
+    </>
+  )
+  const settle = session && (
+    <>
+      <h2 className="mt-6 mb-2 font-semibold">{t.common.settleUp}</h2>
+      <SettleUp session={session} person={person} />
+    </>
+  )
+  const host = (
+    <>
       {props.settings}
       {isHost && (
         <div className="mt-6 flex justify-end">
           <ConfirmButton label={t.play.endGame} icon="flag" onConfirm={props.endGame} />
         </div>
       )}
+    </>
+  )
 
-      <BottomBar>
-        {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
-        <div className={over ? 'mb-3' : 'mb-1 min-h-12'} role="status">
-          {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
-          {waiting ? (
-            <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
-              {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
-            </p>
-          ) : (
-            <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
-          )}
+  // On a wide screen everything lies side by side and the page itself does not scroll. The table keeps its place from the
+  // first round on, so the standings are there before anyone has a score. Where there is room the scores get a column of
+  // their own. A column with more than fits scrolls by itself.
+  if (wide) {
+    // `relative` keeps text for screen readers, which is placed absolutely, from making the page itself scroll.
+    const column = 'relative min-h-0 overflow-x-hidden overflow-y-auto [scrollbar-width:thin]'
+    const tall = 'min-[100rem]:relative min-[100rem]:min-h-0 min-[100rem]:overflow-y-auto [scrollbar-width:thin]'
+    return (
+      <div data-wide className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] grid-rows-[minmax(0,1fr)] gap-6 min-[100rem]:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,3fr)]">
+        {/* Reaches out over the page's padding and has its own, as BottomBar expects of what it sticks to. */}
+        <div className={`-mx-4 -my-5 [scrollbar-gutter:stable] ${column}`}>
+          <section className="flex min-h-full flex-col px-4 py-5">
+            {table}
+            {bar}
+          </section>
         </div>
-        {offered.length > 0 && (
-          <div className="mb-3">
-            <h2 className="mb-1.5 text-sm text-muted">{t.play.onOffer}</h2>
-            <div className="pt-3">
-              <Fan width="3.5rem">
-                {offered.map((c) => (
-                  <CardFace key={c} card={c} selected={taking.includes(c)} disabled={busy || chosen} onClick={() => setTaking(toggle(taking, c))} />
-                ))}
-              </Fan>
-            </div>
+        <div className={`${column} min-[100rem]:contents`}>
+          <div className={tall}>
+            {standings}
+            {played && settle}
+            {host}
           </div>
-        )}
-        {/* After the round there is no hand, so the bar is lower and shows more of the table. */}
-        {hand && !over && (
-          <div className="mb-1">
-            <h2 className="sr-only">{t.play.yourHand}</h2>
-            {/* Keeps the height of a card when the last one has been played. */}
-            <div className="min-h-25.5 pt-3">
-              <Fan width="3.5rem">
-                {hand.map((c) => {
-                  const picked = selected.includes(c)
-                  return (
-                    <CardFace
-                      key={c}
-                      card={c}
-                      selected={picked}
-                      fresh={props.fresh.includes(c)}
-                      disabled={playable !== null && !picked && !playable.has(c)}
-                      onClick={pickHand ? () => !busy && setSelected(toggle(selected, c)) : undefined}
-                    />
-                  )
-                })}
-              </Fan>
-            </div>
-          </div>
-        )}
-        <p className={`text-sm text-bad ${over ? 'not-empty:mb-2' : 'mb-2 min-h-5'}`} role="alert">
-          {problem}
-        </p>
-        {actions}
-      </BottomBar>
+          <div className={`mt-6 min-[100rem]:mt-0 ${tall}`}>{played && scores}</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <section className="flex flex-1 flex-col">
+      {table}
+      {played && (
+        <>
+          <div className="mt-6">{standings}</div>
+          <div className="mt-6">{scores}</div>
+          {settle}
+        </>
+      )}
+      {host}
+      {bar}
     </section>
   )
 }

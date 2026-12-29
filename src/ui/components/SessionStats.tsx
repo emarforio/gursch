@@ -45,13 +45,13 @@ export function Standings({ session, person }: Props) {
   const ids = Object.keys(totals).sort(
     (a, b) => totals[b]!.balance - totals[a]!.balance || totals[b]!.wins - totals[a]!.wins || order.indexOf(a) - order.indexOf(b),
   )
-  // Players level on money share a place. Losses are left out on a narrow screen to leave room for the names.
+  // Players level on money share a place. Losses are left out where the table is narrow, on a phone or in a column, to leave room for the names.
   const place = (id: string) => 1 + ids.filter((other) => totals[other]!.balance > totals[id]!.balance).length
   // The number columns are as narrow as their contents, so the names get the rest.
   const num = 'w-px whitespace-nowrap px-2 py-1.5 text-right tabular'
 
   return (
-    <div className="rounded-xl bg-surface">
+    <div className="@container rounded-xl bg-surface">
       <h2 className="px-3 pt-3 pb-1 font-semibold">{t.shared.standings}</h2>
       <table className="w-full">
         <thead>
@@ -66,7 +66,7 @@ export function Standings({ session, person }: Props) {
             <th scope="col" className={`${num} font-medium`}>
               {t.table.wins}
             </th>
-            <th scope="col" className={`${num} hidden font-medium sm:table-cell`}>
+            <th scope="col" className={`${num} hidden font-medium @md:table-cell`}>
               {t.table.losses}
             </th>
             <th scope="col" className={`${num} font-medium`}>
@@ -87,15 +87,15 @@ export function Standings({ session, person }: Props) {
                 <th scope="row" className="w-full max-w-0 px-2 py-1.5 text-left font-semibold">
                   <span className="flex min-w-0 items-center gap-2">
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seriesColor(order.indexOf(id)) }} />
-                    {/* On a narrow screen the name needs the room more. */}
-                    <span className="hidden sm:block">
+                    {/* In a narrow table the name needs the room more. */}
+                    <span className="hidden @md:block">
                       <Avatar name={p.name} avatar={p.avatar} size={26} />
                     </span>
                     <span className={`min-w-0 leading-tight break-words ${p.name.length > 12 ? 'text-sm' : ''}`}>{p.name}</span>
                   </span>
                 </th>
                 <td className={num}>{x.wins}</td>
-                <td className={`${num} hidden sm:table-cell`}>{x.losses}</td>
+                <td className={`${num} hidden @md:table-cell`}>{x.losses}</td>
                 <td className={`${num} text-muted`}>{fmtPercent(x.wins, x.rounds)}</td>
                 <td className={`${num} pr-3 text-lg font-bold ${x.balance > 0 ? 'text-good' : x.balance < 0 ? 'text-bad' : 'text-muted'}`}>
                   {fmtSigned(x.balance)}
