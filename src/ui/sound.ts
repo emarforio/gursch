@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 /**
  * Small table sounds made with the Web Audio API, so there are no files to
- * load: a whoosh when cards are dealt, a soft snap when cards are played and a
- * ping when it is your turn. Sound can be turned off; the choice is saved on
+ * load: a whoosh when cards are dealt, a soft snap when cards are played, two
+ * falling notes when a trade is declined and a ping when it is your turn. Sound can be turned off; the choice is saved on
  * the device under `gursch.v1.sound`.
  */
 
@@ -81,6 +81,20 @@ function noise(a: AudioContext, at: number, length: number, from: number, to: nu
   src.stop(at + length)
 }
 
+/** One note that starts quickly and fades out. */
+function note(a: AudioContext, type: OscillatorType, freq: number, at: number, length: number, volume: number, attack: number) {
+  const osc = a.createOscillator()
+  osc.type = type
+  osc.frequency.value = freq
+  const gain = a.createGain()
+  gain.gain.setValueAtTime(0.0001, at)
+  gain.gain.exponentialRampToValueAtTime(volume, at + attack)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+  osc.connect(gain).connect(a.destination)
+  osc.start(at)
+  osc.stop(at + length)
+}
+
 /** Cards being dealt: a few quick whooshes. */
 export function playDeal(cards = 4) {
   const a = ready()
@@ -104,40 +118,27 @@ export function playSet(size: 2 | 3 | 4) {
   const step = size === 3 ? 0.09 : 0.12
   notes.forEach((freq, i) => {
     const last = i === notes.length - 1
-    const at = a.currentTime + i * step
-    const length = last ? (size === 3 ? 0.45 : 0.9) : 0.16
-    const osc = a.createOscillator()
-    osc.type = 'triangle'
-    osc.frequency.value = freq
-    const gain = a.createGain()
-    gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(0.22, at + 0.015)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
-    osc.connect(gain).connect(a.destination)
-    osc.start(at)
-    osc.stop(at + length)
+    note(a, 'triangle', freq, a.currentTime + i * step, last ? (size === 3 ? 0.45 : 0.9) : 0.16, 0.22, 0.015)
   })
 }
 
-/** Your turn: a short, clear ping. Phones that can also vibrate briefly. */
-export function playTurn() {
+/** How long the sound of a declined trade is the only one to be heard, in seconds. */
+export const DECLINED_LENGTH = 0.45
+
+/** A suggested open trade declined: two low, falling notes. */
+export function playDeclined() {
+  const a = ready()
+  if (!a) return
+  note(a, 'triangle', 311.13, a.currentTime, 0.18, 0.28, 0.015)
+  note(a, 'triangle', 233.08, a.currentTime + 0.15, 0.4, 0.28, 0.015)
+}
+
+/** Your turn: a short, clear ping, after `delay` seconds when another sound comes first. Phones that can also vibrate briefly. */
+export function playTurn(delay = 0) {
   if (on && typeof navigator.vibrate === 'function') navigator.vibrate(60)
   const a = ready()
   if (!a) return
-  const at = a.currentTime
-  for (const [freq, delay] of [
-    [1318.5, 0],
-    [1760, 0.09],
-  ] as const) {
-    const osc = a.createOscillator()
-    osc.type = 'sine'
-    osc.frequency.value = freq
-    const gain = a.createGain()
-    gain.gain.setValueAtTime(0.0001, at + delay)
-    gain.gain.exponentialRampToValueAtTime(0.2, at + delay + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + delay + 0.5)
-    osc.connect(gain).connect(a.destination)
-    osc.start(at + delay)
-    osc.stop(at + delay + 0.5)
-  }
+  const at = a.currentTime + delay
+  note(a, 'sine', 1318.5, at, 0.5, 0.2, 0.01)
+  note(a, 'sine', 1760, at + 0.09, 0.5, 0.2, 0.01)
 }

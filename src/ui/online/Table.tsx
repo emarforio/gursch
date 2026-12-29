@@ -18,7 +18,7 @@ import { ScoreTable } from '../components/ScoreTable'
 import { MoneyChart, Standings } from '../components/SessionStats'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
-import { playCard, playDeal, playTurn, setSoundOn, useSoundOn } from '../sound'
+import { DECLINED_LENGTH, playCard, playDeal, playDeclined, playTurn, setSoundOn, useSoundOn } from '../sound'
 import { useWakeLock } from '../wakeLock'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
@@ -473,20 +473,22 @@ function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string |
 
 /**
  * Sounds for what happens at the table: a whoosh when cards are dealt or
- * traded into this hand, a snap when cards are played or discarded, and a ping when the
+ * traded into this hand, a snap when cards are played or discarded, two
+ * falling notes when a suggested open trade is declined, and a ping when the
  * game starts waiting for this player: their turn in a trick, the first trade
  * to choose or discard for, an open trade to agree to or take from, or saying
  * they are ready to play.
  */
 function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: string | null, hand: Card[] | null) {
-  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; waiting: string | null } | null>(null)
+  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; refusedBy: string | null; waiting: string | null } | null>(null)
   // Cards are heard as the table shows them, one play at a time.
   const played = shown.seats.reduce((n, id) => n + playedBy(shown, id).length, 0)
   const waiting = waitingKey(lobby, game, me)
   const discarded = game.discardSize ?? 0
+  const refusedBy = game.refusedBy ?? null
   useEffect(() => {
     const before = prev.current
-    prev.current = { hand, played, discarded, waiting }
+    prev.current = { hand, played, discarded, refusedBy, waiting }
     // Nothing on the first render: opening the page is not an event.
     if (!before) return
     // New cards in the hand: a new deal or a trade. The lobby and the hand arrive separately, so only the hand counts.
@@ -495,6 +497,10 @@ function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: s
     // Cards played, or thrown on the discard pile in a trade.
     else if (played > before.played) playCard(SLIDE_MS / 1000 - 0.1)
     else if (discarded > before.discarded) playCard()
-    if (waiting && waiting !== before.waiting) playTurn()
-  }, [hand, played, discarded, waiting])
+    // Cleared when the next trade is suggested, so the same player declining again is heard too.
+    const declined = refusedBy !== null && refusedBy !== before.refusedBy
+    if (declined) playDeclined()
+    // Whoever was not ready is asked again after a declined trade; the ping waits so both are heard.
+    if (waiting && waiting !== before.waiting) playTurn(declined ? DECLINED_LENGTH : 0)
+  }, [hand, played, discarded, refusedBy, waiting])
 }
