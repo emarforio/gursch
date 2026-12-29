@@ -27,6 +27,7 @@ import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
 import { RulesDialog, RulesNotice } from './Rules'
 import { failureText } from './useLobby'
+import { useArrivals, useFlights } from './useFlights'
 import { usePlayback } from './usePlayback'
 
 type Props = {
@@ -37,6 +38,8 @@ type Props = {
   hand: Card[] | null
   /** The cards in the hand that were got in the latest trade. */
   fresh: Card[]
+  /** The game has started while this page was open, so the first deal is shown too. */
+  fromStart: boolean
   isHost: boolean
   busy: boolean
   problem: LobbyProblem | null
@@ -83,6 +86,8 @@ export function Table(props: Props) {
   const { lobby, me, isHost, busy, nameOf, submit } = props
   // The table is a moment behind, as it shows the cards being played one at a time.
   const { game: shown, placed } = usePlayback(props.game, lobby.round)
+  const flying = useFlights(shown, lobby.round, props.fromStart && lobby.round === 1)
+  const arrivals = useArrivals(props.hand, props.game, me, props.fromStart && lobby.round === 1)
   // What the player can do never waits for that, except that the round is not over until its last card is shown.
   const ending = props.game.phase === 'over' && shown.phase !== 'over'
   const game = ending ? shown : props.game
@@ -351,7 +356,7 @@ export function Table(props: Props) {
       {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
       {!isHost && <RulesNotice lobby={lobby} />}
 
-      <PokerTable code={lobby.id} game={shown} placed={placed} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
+      <PokerTable code={lobby.id} game={shown} placed={placed} flying={flying} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
 
       <Notices game={game} t={t} nameOf={nameOf} card={card} />
 
@@ -400,15 +405,17 @@ export function Table(props: Props) {
             <Fan width="3.5rem">
               {hand.map((c) => {
                 const picked = selected.includes(c)
+                const arrives = arrivals.get(c)
                 return (
-                  <CardFace
-                    key={c}
-                    card={c}
-                    selected={picked}
-                    fresh={props.fresh.includes(c)}
-                    disabled={playable !== null && !picked && !playable.has(c)}
-                    onClick={pickHand ? () => !busy && setSelected(toggle(selected, c)) : undefined}
-                  />
+                  <span key={c} className={`block ${arrives === undefined ? '' : 'card-arrive'}`} style={arrives ? { animationDelay: `${arrives}ms` } : undefined}>
+                    <CardFace
+                      card={c}
+                      selected={picked}
+                      fresh={props.fresh.includes(c)}
+                      disabled={playable !== null && !picked && !playable.has(c)}
+                      onClick={pickHand ? () => !busy && setSelected(toggle(selected, c)) : undefined}
+                    />
+                  </span>
                 )
               })}
             </Fan>
@@ -557,7 +564,7 @@ function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: s
     if (got > 0) playDeal(got)
     // Cards played, or thrown on the discard pile in a trade.
     else if (played > before.played) playCard(SLIDE_MS / 1000 - 0.1)
-    else if (discarded > before.discarded) playCard()
+    else if (discarded > before.discarded) playCard(SLIDE_MS / 1000 - 0.1)
     // Cleared when the next trade is suggested, so the same player declining again is heard too.
     const declined = refusedBy !== null && refusedBy !== before.refusedBy
     if (declined) playDeclined()

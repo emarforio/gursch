@@ -1,5 +1,6 @@
 import { valueOf } from './cards'
 import type { Card } from './cards'
+import { fromSeat } from './engine'
 import type { PublicGame } from './engine'
 import { applyPlay, cardsToPlay, startTrick } from './trick'
 import type { Trick } from './trick'
@@ -136,4 +137,88 @@ export function framesBetween(before: PublicGame, after: PublicGame): Frame[] {
   const last = frames.at(-1)
   if (last && after.phase === 'over') last.ms = LAST_MS + extra
   return frames
+}
+
+/**
+ * One card on its way between a pile and a player outside the tricks: dealt from
+ * the deck, or thrown on the discard pile. `card` is set when everyone sees it.
+ */
+export type Flight = { kind: 'deal' | 'discard'; playerId: string; card: Card | null; delay: number }
+
+/** From one card leaving the deck until the next one does. */
+export const DEAL_STEP_MS = 70
+/** The longest a new round takes to deal, however many cards there are. */
+const DEAL_MS = 1400
+/** The most cards seen flying when a round is dealt. With more, only some of them are shown. */
+const MOST_FLIGHTS = 60
+
+/** The time between two cards when a round is dealt, one card at a time to each player in turn. */
+export const roundStep = (players: number, cards: number) => Math.min(DEAL_STEP_MS, DEAL_MS / (players * cards))
+
+/** The deal of a new round. Only the last card of each player is face up, and none is with one card each. */
+export function dealFlights(game: PublicGame): Flight[] {
+  const { seats, cardsDealt, faceUp } = game
+  const step = roundStep(seats.length, cardsDealt)
+  const every = Math.ceil((seats.length * cardsDealt) / MOST_FLIGHTS)
+  const out: Flight[] = []
+  for (let i = 0; i < cardsDealt; i++) {
+    const last = i === cardsDealt - 1
+    seats.forEach((playerId, k) => {
+      const n = i * seats.length + k
+      if (last || n % every === 0) out.push({ kind: 'deal', playerId, card: last ? (faceUp[playerId] ?? null) : null, delay: n * step })
+    })
+  }
+  return out
+}
+
+/**
+ * The cards dealt and discarded in the trades between two states of the same
+ * round. Worked out from what everyone sees, so it says how many cards moved and
+ * not which, except for those that are face up.
+ */
+export function flightsBetween(before: PublicGame, after: PublicGame): Flight[] {
+  const out: Flight[] = []
+  let at = 0
+  const move = (kind: Flight['kind'], playerId: string, cards: (Card | null)[], from: number) =>
+    cards.forEach((card, i) => out.push({ kind, playerId, card, delay: from + i * DEAL_STEP_MS }))
+  const hidden = (n: number) => Array<null>(n).fill(null)
+
+  // Weak hands thrown, for new cards.
+  for (const { playerId, cards } of after.thrown.slice(before.thrown.length)) {
+    move('discard', playerId, cards, 0)
+    move('deal', playerId, hidden(cards.length), SLIDE_MS)
+  }
+
+  // The first trade. When the last player has thrown, the game is already in the open trade phase.
+  const count = after.tradeCount ?? 0
+  if (count > 0 && (before.phase === 'firstTrade' || before.phase === 'firstDiscard') && (after.phase === 'firstDiscard' || after.phase === 'openTrade')) {
+    const trading = before.phase === 'firstDiscard'
+    const over = after.phase === 'openTrade'
+    const isNew = (was: string[], now: string[]) => (id: string) => (over || now.includes(id)) && !(trading && was.includes(id))
+    const order = fromSeat(after.seats, after.leaderId)
+    const thrown = order.filter(isNew(before.chosen, after.chosen))
+    for (const id of thrown) move('discard', id, hidden(count), 0)
+    if (thrown.length > 0) at = SLIDE_MS
+    // One player at a time, as the cards are dealt in seat order.
+    for (const id of order.filter(isNew(before.dealt, after.dealt))) {
+      move('deal', id, hidden(count), at)
+      at += count * DEAL_STEP_MS
+    }
+  }
+
+  // An open trade everyone agreed to: the cards are dealt face up.
+  if (before.phase === 'openVote' && after.phase === 'openTake') {
+    for (const id of fromSeat(after.seats, after.leaderId)) {
+      const cards = after.open?.offered[id] ?? []
+      move('deal', id, cards, at)
+      at += cards.length * DEAL_STEP_MS
+    }
+  }
+
+  // Each player who has picked discards as many cards as they were offered: the ones they left, and one for each they took.
+  if (before.phase === 'openTake') {
+    const taken = after.phase === 'openTake' ? after.open?.taken : after.phase === 'openTrade' ? after.lastOpen?.taken : undefined
+    for (const id of Object.keys(taken ?? {})) if (!before.open?.taken[id]) move('discard', id, hidden(before.open?.count ?? 0), 0)
+  }
+  return out
 }

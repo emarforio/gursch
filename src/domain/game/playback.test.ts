@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, newRound, publicView } from './engine'
-import type { PublicGame } from './engine'
-import { framesBetween, setPlayed } from './playback'
+import type { Action, PublicGame } from './engine'
+import { dealFlights, flightsBetween, framesBetween, setPlayed } from './playback'
 import { applyPlay, legalPlays, startTrick } from './trick'
 
 function seeded(seed: number): () => number {
@@ -105,5 +105,70 @@ describe('setPlayed', () => {
     expect(after(jacks, ['b', [card(3, 0), card(3, 1)]])).toBeNull()
     expect(after(jacks, ['b', [card(12, 0), card(13, 1)]])).toBeNull()
     expect(after(jacks, ['b', [card(11, 2), card(11, 3)]])).toBe(2)
+  })
+})
+
+describe('flights', () => {
+  const seats = ['a', 'b', 'c']
+  /** Plays the moves and gives the flights of each, as "kind player xN". */
+  function flights(cards: number, moves: (s: ReturnType<typeof newRound>) => [string, Action][]) {
+    const random = seeded(3)
+    let s = newRound(seats, cards, random)
+    return moves(s).map(([id, action]) => {
+      const before = publicView(s)
+      s = apply(s, id, action, random)
+      const count: Record<string, number> = {}
+      for (const f of flightsBetween(before, publicView(s))) count[`${f.kind} ${f.playerId}${f.card === null ? '' : ' open'}`] = (count[`${f.kind} ${f.playerId}${f.card === null ? '' : ' open'}`] ?? 0) + 1
+      return count
+    })
+  }
+
+  it('deal a new round to everyone in turn, the last card face up', () => {
+    const game = publicView(newRound(seats, 4, seeded(1)))
+    const all = dealFlights(game)
+    expect(all).toHaveLength(12)
+    expect(all.slice(0, 4).map((f) => f.playerId)).toEqual(['a', 'b', 'c', 'a'])
+    expect(all.filter((f) => f.card !== null)).toEqual(all.slice(-3))
+    expect(all.at(-1)!.card).toBe(game.faceUp.c)
+    // With one card each it is face down.
+    expect(dealFlights(publicView(newRound(seats, 1, seeded(1)))).every((f) => f.card === null)).toBe(true)
+  })
+
+  it('stay quick and few with very many cards', () => {
+    const all = dealFlights(publicView(newRound(['a', 'b'], 130, seeded(1), 5)))
+    expect(all.length).toBeLessThan(70)
+    expect(Math.max(...all.map((f) => f.delay))).toBeLessThan(1500)
+    expect(all.filter((f) => f.card !== null)).toHaveLength(2)
+  })
+
+  it('follow the first trade, also when it ends in the same update', () => {
+    const got = flights(4, (s) => {
+      const [first, second, third] = [0, 1, 2].map((i) => seats[(seats.indexOf(s.leaderId) + i) % 3]!)
+      const two = (id: string) => s.hands[id]!.slice(0, 2)
+      return [
+        [first!, { type: 'chooseTrade', cards: two(first!) }],
+        [third!, { type: 'discard', cards: two(third!) }],
+        [second!, { type: 'discard', cards: two(second!) }],
+      ]
+    })
+    const total = got.reduce((sum, x) => ({ ...sum, ...Object.fromEntries(Object.entries(x).map(([k, n]) => [k, (sum[k] ?? 0) + n])) }), {})
+    expect(total).toEqual(Object.fromEntries(seats.flatMap((id) => [[`discard ${id}`, 2], [`deal ${id}`, 2]])))
+    // The last in turn threw second, and waits for the one before.
+    expect(Object.keys(got[1]!)).toHaveLength(1)
+    expect(Object.keys(got[2]!)).toHaveLength(3)
+  })
+
+  it('follow an open trade: face up to everyone, then what each player discards', () => {
+    const got = flights(4, (s) => [
+      [s.leaderId, { type: 'chooseTrade', cards: [] }],
+      ['a', { type: 'propose', count: 2 }],
+      ['b', { type: 'vote', accept: true }],
+      ['c', { type: 'vote', accept: true }],
+      ['b', { type: 'take', take: [], discard: [] }],
+      ['a', { type: 'take', take: [], discard: [] }],
+      ['c', { type: 'take', take: [], discard: [] }],
+      ['a', { type: 'ready' }],
+    ])
+    expect(got).toEqual([{}, {}, {}, { 'deal a open': 2, 'deal b open': 2, 'deal c open': 2 }, { 'discard b': 2 }, { 'discard a': 2 }, { 'discard c': 2 }, {}])
   })
 })

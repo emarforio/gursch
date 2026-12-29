@@ -18,6 +18,7 @@ import { CardFace, CardTag } from './CardFace'
 import { EmoteBubbles, EmoteTray, useEmotes } from './Emotes'
 import { SetEffects, useSetEffects } from './SetEffects'
 import type { CardSize } from './CardFace'
+import type { Flying } from './useFlights'
 
 type Props = {
   /** The lobby, whose emotes are shown. */
@@ -25,6 +26,8 @@ type Props = {
   game: PublicGame
   /** The cards being played right now, which slide in from the player. */
   placed: Play | null
+  /** The cards being dealt or thrown on the discard pile right now. */
+  flying: Flying[]
   /** The scores so far, for each player's balance. */
   session: Session | null
   /** This player's id when seated, so they sit at the bottom. Null for someone watching. */
@@ -191,6 +194,24 @@ function slideFrom({ seat, cards }: Place, own: boolean): CSSProperties {
   return { '--slide-x': `${x}cqw`, '--slide-y': `${y}cqw` } as CSSProperties
 }
 
+/** How far the middles of the deck and the discard pile are from the middle of the table. See `Piles`. */
+const DECK_Y = '-30px'
+const DISCARD_Y = '19px'
+
+/** A card dealt face up slides from the deck to its spot in front of the player. */
+const dealtStyle = ({ delay }: Flying, { cards: [x, y] }: Place): CSSProperties =>
+  ({ '--slide-x': `${-x}cqw`, '--slide-y': `calc(${-y}cqw + ${DECK_Y})`, animationDelay: `${delay}ms` }) as CSSProperties
+
+/** A card flying from the deck to a player's seat, or from there to the discard pile. This player's own go to and from the hand below the table. */
+function flightStyle({ kind, delay }: Flying, { seat }: Place, own: boolean): CSSProperties {
+  const [x, y] = own ? [0, 60] : seat
+  const path =
+    kind === 'deal'
+      ? { ...fromMiddle([x, y]), '--slide-x': `${-x}cqw`, '--slide-y': `calc(${-y}cqw + ${DECK_Y})` }
+      : { left: '50%', top: `calc(50% + ${DISCARD_Y})`, '--slide-x': `${x}cqw`, '--slide-y': `calc(${y}cqw - ${DISCARD_Y})` }
+  return { ...path, animationDelay: `${delay}ms` } as CSSProperties
+}
+
 type Status = { kind: 'todo' | 'wait' | 'done'; label: string }
 
 type Vote = 'up' | 'down'
@@ -263,7 +284,7 @@ function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
  * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ code, game, placed, flying, session, me, nameOf, emojiOf }: Props) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
@@ -289,6 +310,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const votes = useVotes(game)
   const emotes = useEmotes(code, me)
   const bursts = useSetEffects({ game, placed })
+  const dealtTo = (id: string, card: Card) => flying.find((f) => f.kind === 'deal' && f.playerId === id && f.card === card)
 
   // The turn marker takes the size of the seat it sits behind, which grows with what the seat shows.
   const seats = useRef(new Map<string, HTMLElement>())
@@ -336,6 +358,16 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
           />
         )}
 
+        {/* Underneath the seats, so a card dealt goes in behind the name of its player. A card that lands face up on the table is drawn there instead. */}
+        {flying.map((f) => {
+          if (f.kind === 'deal' && f.card !== null) return null
+          return (
+            <span key={f.key} aria-hidden className="card-flight absolute" style={flightStyle(f, placeAt(order.indexOf(f.playerId)), f.playerId === me)}>
+              {f.card === null ? <span className="block h-8 w-6.5 rounded-md bg-felt-edge ring-2 ring-card" /> : <CardFace card={f.card} size="xs" />}
+            </span>
+          )
+        })}
+
         {order.map((id, i) => {
           const name = id === me ? t.play.you : nameOf(id)
           const cards = cardsInFront(game, shown, id)
@@ -372,8 +404,8 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
                       {cards.map((c, k) => (
                         <span
                           key={c}
-                          className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
-                          style={{ ...slideFrom(place, id === me), ...(k > 0 ? squeeze(size, cards.length, players) : undefined) }}
+                          className={`${k > 0 ? overlap(size, t.common.card(valueOf(cards[k - 1]!))) : ''} ${dealtTo(id, c) ? 'card-dealt' : placed?.playerId === id && placed.cards.includes(c) ? 'card-slide' : ''}`}
+                          style={{ ...(dealtTo(id, c) ? dealtStyle(dealtTo(id, c)!, place) : slideFrom(place, id === me)), ...(k > 0 ? squeeze(size, cards.length, players) : undefined) }}
                         >
                           <CardFace card={c} size={size} mark={taken && (taken.includes(c) ? 'taken' : 'left')} />
                         </span>

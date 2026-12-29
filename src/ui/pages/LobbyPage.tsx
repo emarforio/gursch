@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { firebaseConfigured } from '../../data/config'
 import { sameRules } from '../../domain/game/lobby'
@@ -40,6 +40,9 @@ function LobbyView({ code }: { code: string }) {
   const L = useLobby(code)
   const { lobby, uid } = L
   const user = useStore((s) => s.user)
+  // Whoever waited here for the game to start sees the first cards being dealt.
+  const waited = useRef(false)
+  if (lobby?.status === 'open') waited.current = true
 
   if (L.load.status === 'loading') {
     return (
@@ -78,6 +81,7 @@ function LobbyView({ code }: { code: string }) {
           game={lobby.game}
           me={seated ? uid : null}
           hand={seated ? (L.hand?.cards ?? null) : null}
+          fromStart={waited.current}
           isHost={L.isHost}
           busy={L.busy}
           fresh={seated ? (L.hand?.fresh ?? []) : []}
