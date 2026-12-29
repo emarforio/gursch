@@ -40,25 +40,35 @@ export function useFlights(game: PublicGame, round: number, fromStart: boolean):
 /**
  * When each new card comes into this player's hand, in milliseconds, so that it
  * comes as the card dealt to them on the table arrives. The hand and the table
- * are received separately, so this goes by the hand alone.
+ * are received separately, so this goes by the hand alone. Forgotten once the
+ * cards have come, or they would come again whenever the hand is drawn anew,
+ * such as when the window gets wide enough for the other layout.
  */
 export function useArrivals(hand: Card[] | null, game: PublicGame, me: string | null, fromStart: boolean): Map<Card, number> {
   const [state, setState] = useState<{ hand: Card[] | null; arrivals: Map<Card, number> }>({ hand: null, arrivals: new Map() })
-  const same = state.hand === hand || (state.hand !== null && hand !== null && state.hand.join() === hand.join())
+  const { arrivals: coming } = state
+  useEffect(() => {
+    if (coming.size === 0) return
+    const timer = setTimeout(() => setState((s) => (s.arrivals === coming ? { ...s, arrivals: new Map() } : s)), Math.max(...coming.values()) + SLIDE_MS)
+    return () => clearTimeout(timer)
+  }, [coming])
+
+  // A hand that is not known for a moment is not an empty one: the same cards are not new when it is back.
+  const same = hand === null || state.hand === hand || (state.hand !== null && state.hand.join() === hand.join())
   if (same) return state.arrivals
 
   const before = state.hand
   const arrivals = new Map<Card, number>()
-  const got = (hand ?? []).filter((c) => !before?.includes(c))
+  const got = hand.filter((c) => !before?.includes(c))
   if (me && got.length > 0 && (before || fromStart)) {
     const { seats, phase } = game
-    if (got.length === hand!.length && !before?.length) {
+    if (got.length === hand.length && !before?.length) {
       // A new round, dealt one card at a time to each player in turn.
       const step = roundStep(seats.length, got.length)
       got.forEach((c, i) => arrivals.set(c, (i * seats.length + seats.indexOf(me)) * step + SLIDE_MS))
     } else {
       // Cards taken in an open trade are right above the hand. In the first trade the ones thrown go first.
-      const from = phase === 'openTake' ? 0 : got.length + before!.length > hand!.length ? 2 * SLIDE_MS : SLIDE_MS
+      const from = phase === 'openTake' ? 0 : got.length + before!.length > hand.length ? 2 * SLIDE_MS : SLIDE_MS
       got.forEach((c, i) => arrivals.set(c, from + i * DEAL_STEP_MS))
     }
   }
