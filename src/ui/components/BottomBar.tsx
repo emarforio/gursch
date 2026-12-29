@@ -16,8 +16,11 @@ export function BottomBar({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = end.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    // The marker sits where the bar would be without sticking: out of view means the bar covers content.
-    const watch = new IntersectionObserver(([entry]) => setOver(!entry!.isIntersecting))
+    // The marker sits at the bottom edge the bar would have without sticking: out of view means the bar covers content.
+    // The bar sticks above the scroller's bottom padding (the phone's safe area), so that strip does not count as in view.
+    const root = el.closest('main')
+    const inset = root ? parseFloat(getComputedStyle(root).paddingBottom) || 0 : 0
+    const watch = new IntersectionObserver(([entry]) => setOver(!entry!.isIntersecting), { root, rootMargin: `0px 0px -${inset}px 0px` })
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
@@ -25,13 +28,14 @@ export function BottomBar({ children }: { children: ReactNode }) {
   return (
     <>
       <div
-        className={`sticky bottom-0 -mx-4 -mb-5 mt-auto px-4 pt-6 pb-4 transition-[background-color,box-shadow] duration-200 ${
+        className={`sticky bottom-0 -mx-4 mt-auto px-4 pt-6 pb-4 transition-[background-color,box-shadow] duration-200 ${
           over ? 'border-t border-line bg-surface shadow-[0_-8px_20px_-6px_rgba(0,0,0,0.18)]' : 'border-t border-transparent bg-bg'
         }`}
       >
         {children}
       </div>
-      <div ref={end} aria-hidden className="h-px" />
+      {/* The negative bottom margin, which cancels the page's padding, must be here: on the bar it would lift the marker. */}
+      <div ref={end} aria-hidden className="-mt-px -mb-5 h-px shrink-0" />
     </>
   )
 }
