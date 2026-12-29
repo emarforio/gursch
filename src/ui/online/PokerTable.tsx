@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
-import { fromSeat } from '../../domain/game/engine'
+import { discardPile, fromSeat } from '../../domain/game/engine'
 import type { PublicGame } from '../../domain/game/engine'
 import type { Play } from '../../domain/game/playback'
 import type { Trick } from '../../domain/game/trick'
@@ -19,7 +19,7 @@ import { EmoteBubbles, EmoteTray, useEmotes } from './Emotes'
 import { SetEffects, useSetEffects } from './SetEffects'
 import type { CardSize } from './CardFace'
 
-type Props = {
+export type TableProps = {
   /** The lobby, whose emotes are shown. */
   code: string
   game: PublicGame
@@ -50,7 +50,7 @@ function starterOf(game: PublicGame): string | null {
 const faceUpOf = (game: PublicGame, id: string): Card | undefined => (game.phase === 'over' ? undefined : game.faceUp?.[id])
 
 /** The cards a player took in an open trade, once they have picked, until the next one is suggested or play starts. */
-function takenOf(game: PublicGame, id: string): Card[] | undefined {
+export function takenOf(game: PublicGame, id: string): Card[] | undefined {
   if (game.phase === 'openTake') return game.open?.taken?.[id]
   if (game.phase === 'openTrade') return game.lastOpen?.taken[id]
   return undefined
@@ -61,7 +61,7 @@ function takenOf(game: PublicGame, id: string): Card[] | undefined {
  * dealt face up to them in an open trade, the ones they took from it, their
  * cards in the trick, or the face-up card of the deal.
  */
-function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[] {
+export function cardsInFront(game: PublicGame, shown: Trick | null, id: string): Card[] {
   const taken = takenOf(game, id)
   if (!taken && game.phase === 'openTake') return sortCards(game.open?.offered[id] ?? [])
   if (taken) return sortCards(taken)
@@ -190,7 +190,7 @@ type Vote = 'up' | 'down'
 
 type TieMark = 'won' | 'lost' | 'tied'
 
-function tieMark({ low, high }: ReturnType<typeof tieBreaks>, id: string): TieMark | null {
+export function tieMark({ low, high }: ReturnType<typeof tieBreaks>, id: string): TieMark | null {
   // Everyone can share one score, so who it decided for comes before who shared it.
   if (low?.decidedId === id) return 'won'
   if (high?.decidedId === id) return 'lost'
@@ -205,7 +205,7 @@ const VOTE_SHOWN_MS = 2000
  * trade, each shown for a moment. Worked out from how the game changes, so
  * opening the page shows nothing.
  */
-function useVotes(game: PublicGame): Record<string, Vote> {
+export function useVotes(game: PublicGame): Record<string, Vote> {
   const prev = useRef<PublicGame | null>(null)
   const count = useRef(0)
   const [votes, setVotes] = useState<Record<string, { vote: Vote; n: number }>>({})
@@ -231,7 +231,7 @@ function useVotes(game: PublicGame): Record<string, Vote> {
  * Where a player is in a step that everyone takes at once: still to choose,
  * agree or say they are ready, or done. Null outside those steps.
  */
-function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
+export function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
   const chosen = game.chosen.includes(id)
   switch (game.phase) {
     case 'firstDiscard':
@@ -256,7 +256,7 @@ function statusOf(game: PublicGame, id: string, t: Dictionary): Status | null {
  * In the middle are the deck and the discard pile. Tapping a player shows
  * everything they have played this round.
  */
-export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }: Props) {
+export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }: TableProps) {
   const t = useT()
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
@@ -317,7 +317,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
       {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
       <div ref={box} className={`relative isolate mx-auto mt-5 aspect-square w-full max-w-md [--seat-out:2.25rem] wall:[--seat-out:5rem] wall:max-w-[clamp(19rem,100dvh-33rem,40rem)] [container-type:inline-size]`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
-        <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
+        <Piles deck={game.deckSize ?? game.cardsLeft} discard={discardPile(game)} />
 
         {/* Moves from seat to seat behind the name tags, so it is plain whose turn it is. */}
         {mark && (
@@ -456,12 +456,14 @@ type SeatProps = {
   /** Whether there is so little room that a long name is written smaller. */
   small: boolean
   minWidth: string | undefined
+  /** Without the name and what is under it, for the 3D table, where they are on a card in the picture. Only the tags are drawn. */
+  bare?: boolean
   onOpen: () => void
-  seatRef: (el: HTMLButtonElement | null) => void
+  seatRef?: (el: HTMLButtonElement | null) => void
 }
 
 /** A player's place at the table: avatar, name, cards in hand or score, and what everyone can see. */
-function Seat({ id, name, emoji, game, balance, status, vote, result, tie, startedLast, style, right, small, minWidth, onOpen, seatRef }: SeatProps) {
+export function Seat({ id, name, emoji, game, balance, status, vote, result, tie, startedLast, style, right, small, minWidth, bare = false, onOpen, seatRef }: SeatProps) {
   const t = useT()
   const trick = game.phase === 'play' ? game.trick : null
   const turn = turnOf(game) === id
@@ -484,8 +486,8 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
       onClick={onOpen}
       aria-label={t.play.seatPlays(name)}
       aria-current={turn ? 'step' : undefined}
-      className={`absolute flex w-max flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
-        turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
+      className={`absolute flex flex-col items-center rounded-xl text-center ${bare ? '' : 'w-max px-2 pt-0.5 pb-1 shadow-md'} ${
+        bare ? '' : turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
       }`}
       style={{ ...style, minWidth }}
     >
@@ -498,7 +500,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
         </span>
       )}
       {result && (
-        <span aria-hidden className={`absolute -top-4 ${right ? '-right-2' : '-right-4'} text-3xl leading-none drop-shadow`}>
+        <span aria-hidden className={`color-emoji absolute -top-4 ${right ? '-right-2' : '-right-4'} text-3xl leading-none drop-shadow`}>
           {result === 'won' ? '👑' : '😢'}
         </span>
       )}
@@ -524,14 +526,14 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
           <span className="sr-only">{vote === 'up' ? t.play.agreed : t.play.refusedMark}</span>
         </span>
       )}
-      {emoji && (
+      {emoji && !bare && (
         <span aria-hidden className="text-xl leading-6">
           {emoji}
         </span>
       )}
       {/* Never cut off: the seat grows to fit a name of up to 12 characters, and a longer one goes over two lines. */}
       <span
-        className={`font-semibold ${
+        className={`font-semibold ${bare ? 'sr-only' : ''} ${
           name.length > 12
             ? `text-xs leading-3.5 tracking-tight text-balance wrap-anywhere ${small ? 'max-w-22' : 'max-w-28'}`
             : `whitespace-nowrap ${small && name.length > 9 ? 'text-xs leading-5 tracking-tight' : 'text-sm'}`
@@ -539,7 +541,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
       >
         {name}
       </span>
-      <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${turn ? '' : 'text-muted'}`}>
+      <span className={`tabular text-[11px] leading-tight whitespace-nowrap ${bare ? 'sr-only' : ''} ${turn ? '' : 'text-muted'}`}>
         {score !== undefined ? score : t.play.cardCount(game.handSizes[id] ?? 0)}
         {out && ` · ${t.play.out}`}
         {/* The standing in the game so far, so nobody has to scroll for it. */}
@@ -571,7 +573,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
 type HistoryProps = { id: string; name: string | null; game: PublicGame; onClose: () => void }
 
 /** Every trick of the round so far as one player played it, in a dialog. `name` is null for this player. */
-function History({ id, name, game, onClose }: HistoryProps) {
+export function History({ id, name, game, onClose }: HistoryProps) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])

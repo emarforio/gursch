@@ -5,11 +5,13 @@ import { currentDeal } from '../../domain/session'
 import type { Session } from '../../domain/types'
 import { useT } from '../../i18n'
 import { LiveTable } from '../components/LiveTable'
+import { LiveTable3D } from '../components/LiveTable3D'
 import { MoneyChart, Standings } from '../components/SessionStats'
 import { ScoreTable } from '../components/ScoreTable'
 import { SettleUp } from '../components/SettleUp'
 import { dateBeside, fmtMoney, peopleOf, titleOf } from '../format'
 import { useEmotes } from '../online/Emotes'
+import { Table3DButton, useTable3D } from '../table3d/choice'
 import { useWakeLock } from '../wakeLock'
 import { useWide } from '../wide'
 
@@ -76,6 +78,8 @@ export function SharedPage() {
 function Spectate({ session }: { session: Session }) {
   const t = useT()
   const wall = useWide()
+  const choice = useTable3D()
+  const solid = wall && choice.on && !choice.failed
   useWakeLock(true)
   // Larger text on a wide screen, for reading from across the room. See `html.spectate` in index.css.
   useEffect(() => {
@@ -101,11 +105,12 @@ function Spectate({ session }: { session: Session }) {
             {dateBeside(session)}
             {t.shared.played(rounds)} · {ended ? t.common.ended : t.shared.live}
           </p>
+          {wall && <div className="ml-auto flex gap-3 self-center"><Table3DButton /></div>}
         </header>
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 wall:min-h-0 wall:flex-1 wall:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <div className="wall:relative wall:min-h-0 wall:[container-type:size]">
-            <LiveTable session={session} person={person} wide={wall} emotes={emotes} />
+            {solid ? <LiveTable3D session={session} person={person} emotes={emotes} /> : <LiveTable session={session} person={person} wide={wall} emotes={emotes} />}
           </div>
 
           {!wall && (

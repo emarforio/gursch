@@ -237,6 +237,14 @@ export const sv: Dictionary = {
     cleared: 'Allt som var sparat på den här enheten har tagits bort.',
   },
 
+  table3d: {
+    label: '3D-bord',
+    turnOn: 'Visa bordet i 3D',
+    turnOff: 'Visa det platta bordet',
+    loading: 'Dukar bordet…',
+    failed: '3D-bordet kan inte visas på den här enheten.',
+  },
+
   theme: {
     title: 'Utseende',
     light: 'Ljust',

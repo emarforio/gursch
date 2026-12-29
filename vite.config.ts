@@ -38,6 +38,8 @@ export default defineConfig({
         clientsClaim: true,
         // Precache the whole build, including the lazily loaded Firebase chunk, so the app opens offline.
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Except the 3D table, which is large and only for wide screens with a connection.
+        globIgnores: ['**/Canvas3D-*.js'],
         navigateFallback: '/index.html',
         // Firebase's own sign-in helper pages must never be answered from the cache.
         navigateFallbackDenylist: [/^\/__\//],

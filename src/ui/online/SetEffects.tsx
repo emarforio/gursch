@@ -17,7 +17,7 @@ export type Burst = { n: number; playerId: string; size: number }
 const LASTS_MS: Record<Feat, number> = { 2: 950, 3: 1700, 4: 2600 }
 
 /** The celebrations going on, each starting when the cards of its set have landed. */
-export function useSetEffects({ game, placed }: Pick<Frame, 'game' | 'placed'>): Burst[] {
+export function useSetEffects({ game, placed }: Pick<Frame, 'game' | 'placed'>, slideMs = SLIDE_MS): Burst[] {
   const [bursts, setBursts] = useState<Burst[]>([])
   const seen = useRef(placed)
   const count = useRef(0)
@@ -31,9 +31,9 @@ export function useSetEffects({ game, placed }: Pick<Frame, 'game' | 'placed'>):
     setTimeout(() => {
       setBursts((b) => [...b, { n, playerId: placed.playerId, size }])
       playSet(featOf(size))
-    }, SLIDE_MS)
-    setTimeout(() => setBursts((b) => b.filter((x) => x.n !== n)), SLIDE_MS + LASTS_MS[featOf(size)])
-  }, [game, placed])
+    }, slideMs)
+    setTimeout(() => setBursts((b) => b.filter((x) => x.n !== n)), slideMs + LASTS_MS[featOf(size)])
+  }, [game, placed, slideMs])
   return bursts
 }
 

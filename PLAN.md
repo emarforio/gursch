@@ -28,6 +28,7 @@ Read `RULES.md` before working on anything. It is the source of truth for game r
 | Online dealer | Cloud Functions (2nd gen, Node 22) in `functions/`, bundled with esbuild from the same `src/domain/` code |
 | Offline / install | `vite-plugin-pwa` |
 | Charts | Hand-written SVG components in `src/ui/components/Charts.tsx`, no chart library |
+| 3D table | three.js, loaded only when the 3D table is shown. Cards, cloth and chips are drawn in code; other materials and the furniture are CC0 files from Poly Haven in `public/table3d/` |
 | Tests | Vitest for the domain layer |
 
 Not used: Firebase Storage. Cloud Functions need the pay-as-you-go Blaze plan; the free monthly quota covers a game among friends many times over. Profile pictures are downscaled in the browser to a 96 px square, at most about 10 KB, and stored as a data URL on the player record.
@@ -356,6 +357,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 - Before the first trade (with two cards each, until an open trade or play) each player's face-up card of the deal lies on the felt in front of them. It used to be a small tag on the seat, which was easy to miss.
 - During an open trade the cards dealt face up to each player lie in front of them. As soon as a player has chosen, the cards they took lie there instead under a "took 2" or "took none" tag, until the next open trade is suggested or play starts.
 - In the steps everyone takes at once (discarding for the first trade, "Ready to play", agreeing to an open trade, taking from one) each seat has a tag below it: amber and pulsing while the player still has to act ("not ready", "choosing", "deciding"), grey while they wait for new cards, and a green tick once done. Asked for on 2026-12-01 because it was not clear who had not pressed "Ready".
+- When the next trick is started the cards of the last one go on the discard pile, as shown (`discardPile` in `engine.ts`; 2026-12-29, Erik). They are not in `discardSize`, which counts what can still be drawn.
 - The deck lies above the discard pile in the middle, face down, with the number of cards in each. The players' cards lie clear of both, always side by side (spreading them downwards at the sides was tried, and Erik did not like it). Cards make a snap sound as they land on the discard pile.
 - On a landscape screen at least 64rem wide (the `wall` variant, `useWide`) the page itself does not scroll (2026-12-29, Erik): the table with the hand below it is on the left, the standings, chart and settle-up beside it, and from 100rem the scores in a third column. A column with more than fits scrolls by itself. The table is sized from the height of the window, not from the bar's current height, so it keeps its size through a round, and its cards are larger when it is. In a low window, or while picking from an open trade, the bar can still cover the bottom of the table. A page asks `Layout` for this width and height with `data-wide`.
 - On other screens, below the table the players see the same as people watching a shared session: the standings and the money chart (`SessionStats.tsx`, shared with `SharedPage`), then the scores round by round and the settle-up.
@@ -366,13 +368,34 @@ Only players signed in with Google can create a lobby, so every online game has 
 
 - The settings button at the top of the table shows everyone the deal and money settings in use, and what changes from the next round (`Rules.tsx`). When the host changes them, the others get a notice with what changed, which stays until they dismiss it. The settings last seen are saved per device under `gursch.v1.seenRules`, so a change made while the app was closed is not missed. The notice lies on top of the page, as nothing may push the table down.
 
+### The table in 3D
+
+Built on 2026-12-29 at Erik's request. On a wide screen (`useWide`) a "3D table" button switches between the flat table and one in 3D, at the online table (playing or watching) and on the shared live view. It is off by default and saved per device under `gursch.v1.table3d`. Phones always get the flat table.
+
+- `src/ui/table3d/` holds it. `scene.ts` is the three.js scene and knows nothing of the game or React: it is given what lies where (`Scene3D` in `types.ts`) and works out how each card moves there. `PokerTable3D` and `LiveTable3D` turn a game or a session into that, and lay the names over it.
+- This player's hand is a fan at the bottom of the picture, in more rows when it is large, and the cards of an open trade are picked on the felt. The other hands are drawn from the back, with only the number of cards known.
+- The names, tags, votes, emotes and celebrations are the same HTML as on the flat table, so both show the same. The scene sets CSS variables with the place of each seat (`seatAt`).
+- Cards can be picked with the keyboard and a screen reader through hidden buttons.
+- The number of cards in the piles is written by them only until play starts (Erik).
+- Dragging the table turns the view and a double click turns it back. The turn is a pool of light on the felt.
+- The cards on the felt have a very large value in the corner, unlike the ones in the hand, as the others' cards were hard to read (Erik). Pointing at a player's cards brings them closer.
+- `room.ts` is the table and the room: a high stakes table on a stage with a rope round it, and a crowd on stands all the way round (Erik). The materials and the chairs are photographed or modelled from real ones (Poly Haven, CC0), 2 MB in `public/table3d/`. They are fetched after the table is shown, which has plain colours until then, and also if they cannot be fetched. The crowd is painted in code, already blurred, so nobody in it has features. Nothing lies on the table but cards and chips.
+- Each player's balance lies beside them in chips (`chips.ts`): black for what they have won, red for what they owe, with the value printed on each (Erik).
+- The names are on boards standing behind each player's cards, drawn in the picture, so the cards look like theirs (Erik). They have only the symbol and the name: green on the player's turn, grey when they are out of the trick. The board and the cards of a player are turned the same way and lie outside the edge of the table (`holding` in `scene.ts`), so that nothing cuts into anything else. The tags and what can be clicked are still HTML on top (`Seat` with `bare`).
+- A card played takes 0.75 seconds instead of 0.3, so it can be followed (`PLAY_MS`). `usePlayback`, the sounds and the celebrations wait for it.
+- `lens.ts` adds contact shadows, glow, a blurred background, white balance and grain. It is our own, as three.js only has contact shadows for WebGPU.
+- It is always drawn with every effect and at least two pixels for each of the page's in both directions, also while things move. Dropped frames on a slow computer are preferred to a less sharp picture (Erik).
+- `/test/table` in the dev server is a whole game against bots without a server, for working on the table. It is not in the build. `?players=`, `?cards=`, `?rounds=` (already played) and `?watch` set it up.
+- It is drawn only while something moves. With "reduce motion" on, cards are simply where they should be.
+- three.js is a chunk of its own (`Canvas3D`), left out of the offline cache. When it cannot be loaded, or there is no WebGL, the flat table is shown with a line saying so.
+
 ### Playing back the cards
 
 Built on 2026-12-26, so it is easier to follow who is playing and whose turn it is. When players have no choice the engine plays for them, so the whole last trick can arrive in one update.
 
 - `framesBetween` in `playback.ts` works out the plays between two updates, in order, from the public game alone. The function sends nothing extra. `usePlayback` shows them one at a time.
 - A card slides from the player's seat to its spot in 0.3 seconds, and the player's own from their hand below the table. The turn marker moves once the card has landed.
-- The table is a moment behind the game. The player's own buttons are not: they can always act at once. Only the end of the round waits, so the crown, the scores and the amount owed come after the last card.
+- The table is a moment behind the game, and everything else on the page waits for it: the hand, the buttons, the prompt and the ping, and at the end of the round the crown, the scores and the amount owed. The player's buttons used to act at once, but then the cards that could be picked gave away the card still on its way (2026-12-29, Erik).
 - Opening the page, or coming back to it, shows the game as it is. The same goes when updates have been missed.
 - With "reduce motion" on, nothing slides, but the plays still come one at a time.
 - A doffel, troffel or foffel that takes the lead is celebrated once its cards have landed (`SetEffects.tsx`), growing with how rare it is: a few stars round the cards for a doffel, more stars and the name across the table for a troffel, and stars over the whole table and a fanfare for a foffel or larger. The table does not shake (Erik did not like it). Equal cards that do not take the lead, such as two threes given away, are not celebrated. Nothing waits for it, except plays that follow by themselves. With "reduce motion" on only the name is shown.

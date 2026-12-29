@@ -242,6 +242,14 @@ export const en = {
     cleared: 'Everything saved on this device has been deleted.',
   },
 
+  table3d: {
+    label: '3D table',
+    turnOn: 'Show the table in 3D',
+    turnOff: 'Show the flat table',
+    loading: 'Setting the table…',
+    failed: 'The 3D table cannot be shown on this device.',
+  },
+
   theme: {
     title: 'Appearance',
     light: 'Light',

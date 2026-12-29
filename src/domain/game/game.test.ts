@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deckOf, isWeakHand, shuffle, sortCards, suitOf, valueOf } from './cards'
 import type { Card } from './cards'
-import { apply, awaiting, fromSeat, GameError, maxOpenTrade, newRound, publicView } from './engine'
+import { apply, awaiting, discardPile, fromSeat, GameError, maxOpenTrade, newRound, publicView } from './engine'
 import type { Action, GameState } from './engine'
 import { applyPlay, checkPlay, legalPlays, selectable, startTrick } from './trick'
 import type { Trick } from './trick'
@@ -31,6 +31,42 @@ function playAll(hands: Record<string, Card[]>, moves: [string, Card[]][], trick
   }
   return trick
 }
+
+describe('discardPile', () => {
+  /** Plays a round to its end with the first play allowed each time, and gives the public game at every step. */
+  function steps(): ReturnType<typeof publicView>[] {
+    const random = seeded(3)
+    let s = newRound(seats, 5, random)
+    s = apply(s, s.leaderId, { type: 'chooseTrade', cards: [] }, random)
+    for (const id of seats) s = apply(s, id, { type: 'ready' }, random)
+    const seen = [publicView(s)]
+    while (s.phase === 'play') {
+      const id = s.trick!.turnId!
+      s = apply(s, id, { type: 'play', cards: legalPlays(s.trick!, id, s.hands[id]!)[0]! }, random)
+      seen.push(publicView(s))
+    }
+    return seen
+  }
+  const played = (g: ReturnType<typeof publicView>) => g.tricks.map((t) => Object.values(t.plays).flat().length)
+
+  it('gets the last trick once the next one is started, and not before', () => {
+    let between = 0
+    for (const g of steps()) {
+      const sizes = played(g)
+      const all = sizes.reduce((a, b) => a + b, 0)
+      const waiting = g.phase === 'over' || g.trick?.required === 0
+      if (waiting && sizes.length > 0) between++
+      expect(discardPile(g)).toBe(g.discardSize! + all - (waiting ? (sizes.at(-1) ?? 0) : 0))
+    }
+    expect(between).toBeGreaterThan(1)
+  })
+
+  it('leaves the cards that can be drawn alone', () => {
+    const g = steps().at(-1)!
+    expect(g.discardSize).toBe(0)
+    expect(discardPile(g)).toBeGreaterThan(0)
+  })
+})
 
 describe('cards', () => {
   it('has 52 distinct cards with values 2 to 14', () => {
