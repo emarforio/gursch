@@ -4,7 +4,7 @@ import type { Failure } from '../../data/failure'
 import { isWeakHand, sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
 import { awaiting, fromSeat, maxOpenTrade } from '../../domain/game/engine'
-import type { Action, PublicGame } from '../../domain/game/engine'
+import type { Action, Phase, PublicGame } from '../../domain/game/engine'
 import type { Lobby, LobbyProblem } from '../../domain/game/lobby'
 import { SLIDE_MS } from '../../domain/game/playback'
 import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
@@ -56,6 +56,9 @@ type Props = {
 
 /** Seconds after a round ends before the next one can be dealt, so everyone sees the result. */
 const NEXT_ROUND_COOLDOWN = 5
+
+/** Seconds the buttons take no taps after others have taken their place. */
+const SWAP_GUARD = 0.5
 
 /**
  * Whole seconds left of a countdown that starts whenever `key` becomes a new
@@ -113,8 +116,15 @@ export function Table(props: Props) {
   useEffect(() => {
     setSelected([])
     setTaking([])
-    setSuggesting(false)
   }, [step])
+
+  // Choosing how many cards to suggest goes on after someone else's suggestion has been declined, so a player who was
+  // about to suggest a trade does not have to start over. It ends with a suggestion of their own, or when the phase does.
+  const trading = game.phase === 'openTrade' || game.phase === 'openVote'
+  const suggested = game.open?.proposerId === me
+  useEffect(() => setSuggesting(false), [lobby.round, trading, suggested])
+  // The buttons change when a trade is suggested or declined, so for a moment they take no taps meant for the ones before.
+  const swapped = useCooldown(trading ? `${lobby.round}:${game.phase}:${game.suggested?.length ?? 0}` : null, SWAP_GUARD) > 0
 
   const person = (id: string) => ({ id, name: nameOf(id) })
   const names = (ids: string[]) => ids.map((id) => markName(id === me ? t.play.you : nameOf(id))).join(', ')
@@ -133,6 +143,8 @@ export function Table(props: Props) {
   // Buttons carry an icon before the label.
   const withIcon = 'flex items-center justify-center gap-2'
   const big = `${withIcon} h-13 w-full text-lg`
+  // Getting ready, suggesting an open trade and voting on one take the same room, as one can turn into another at any moment.
+  const steady = 'flex h-26 flex-col justify-between'
 
   switch (game.phase) {
     case 'firstTrade': {
@@ -190,40 +202,48 @@ export function Table(props: Props) {
       prompt = ready ? waitingFor(game.ready) : single ? t.play.oneCardPrompt : vetoed ? t.play.vetoedPrompt(names([vetoed])) : t.play.openPrompt
       const max = maxOpenTrade(game)
       const canSuggest = !vetoed && max > (game.suggested ?? []).filter((n) => n <= max).length
+      const picking = suggesting && canSuggest
+      if (picking) prompt = t.play.openHowMany
       if (me) {
-        actions = suggesting ? (
-          <div>
-            <p className="mb-2 text-sm text-muted">{t.play.openHowMany}</p>
-            <div className="grid max-h-60 grid-cols-7 gap-1.5 overflow-y-auto">
-              {/* Each number of cards can be suggested once until a trade is made. */}
+        actions = picking ? (
+          <div className={steady}>
+            {/* Each number of cards can be suggested once until a trade is made. A single row, so it is as high as the button it replaces. */}
+            <div className="-m-0.5 flex h-14 gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:thin]" role="group" aria-label={t.play.openHowMany}>
               {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
                 const done = (game.suggested ?? []).includes(n)
                 return (
-                  <Button key={n} className={`tabular px-0 text-lg ${done ? 'line-through' : ''}`} disabled={busy || done} onClick={() => submit({ type: 'propose', count: n })}>
+                  <Button key={n} className={`tabular h-full min-w-11 flex-1 px-0 text-lg ${done ? 'line-through' : ''}`} disabled={busy || swapped || done} onClick={() => submit({ type: 'propose', count: n })}>
                     {n}
                   </Button>
                 )
               })}
             </div>
-            <Button variant="quiet" className="mt-2 w-full" onClick={() => setSuggesting(false)}>
+            <Button className="w-full" onClick={() => setSuggesting(false)}>
               {t.common.cancel}
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" className={big} disabled={busy || ready} onClick={() => submit({ type: 'ready' })}>
-              <Icon name="check" />
-              {t.play.ready}
-            </Button>
+          <div className={single ? '' : steady}>
+            {ready ? (
+              <Button className={big} disabled={busy || swapped} onClick={() => submit({ type: 'unready' })}>
+                <Icon name="undo" />
+                {t.play.undoReady}
+              </Button>
+            ) : (
+              <Button variant="primary" className={big} disabled={busy || swapped} onClick={() => submit({ type: 'ready' })}>
+                <Icon name="check" />
+                {t.play.ready}
+              </Button>
+            )}
             {/* A single card cannot be traded, so that round has no open trade at all.
                 Once ready, a player can veto open trades, which starts play at once. */}
             {!single && (
               <div className="grid grid-cols-2 gap-2">
-                <Button className={`${withIcon} px-2`} disabled={busy || !canSuggest} onClick={() => setSuggesting(true)}>
+                <Button className={`${withIcon} px-2`} disabled={busy || swapped || !canSuggest} onClick={() => setSuggesting(true)}>
                   <Icon name="trade" size={18} />
                   {t.play.suggestOpen}
                 </Button>
-                <Button className={`${withIcon} px-2`} disabled={busy || !ready || vetoed !== null} onClick={() => submit({ type: 'veto' })}>
+                <Button className={`${withIcon} px-2`} disabled={busy || swapped || !ready || vetoed !== null} onClick={() => submit({ type: 'veto' })}>
                   <Icon name="block" size={18} />
                   {t.play.veto}
                 </Button>
@@ -243,14 +263,14 @@ export function Table(props: Props) {
       else prompt = t.play.proposed(names([open.proposerId]), open.count)
       if (me) {
         actions = (
-          <div className="grid grid-cols-2 gap-2">
-            <Button className={withIcon} disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: false })}>
+          <div className={steady}>
+            <Button variant="primary" className={big} disabled={busy || swapped || agreed} onClick={() => submit({ type: 'vote', accept: true })}>
+              <Icon name="check" />
+              {t.play.agree}
+            </Button>
+            <Button className={`${withIcon} w-full`} disabled={busy || swapped || agreed} onClick={() => submit({ type: 'vote', accept: false })}>
               <Icon name="close" size={18} />
               {t.play.refuse}
-            </Button>
-            <Button variant="primary" className={withIcon} disabled={busy || agreed} onClick={() => submit({ type: 'vote', accept: true })}>
-              <Icon name="check" size={18} />
-              {t.play.agree}
             </Button>
           </div>
         )
@@ -374,8 +394,8 @@ export function Table(props: Props) {
   )
   const bar = (
     <BottomBar>
-      {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
-      <div className={over ? 'mb-3' : 'mb-1 min-h-12'} role="status">
+      {/* Keeps the height of two lines on amber whether or not it is your turn, so the hand does not jump. */}
+      <div className={over ? 'mb-3' : 'mb-1 min-h-15'} role="status">
         {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
         {waiting ? (
           <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
@@ -548,15 +568,16 @@ function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string |
  * they are ready to play.
  */
 function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: string | null, hand: Card[] | null) {
-  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; refusedBy: string | null; waiting: string | null } | null>(null)
+  const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; refusedBy: string | null; waiting: string | null; phase: Phase } | null>(null)
   // Cards are heard as the table shows them, one play at a time.
   const played = shown.seats.reduce((n, id) => n + playedBy(shown, id).length, 0)
   const waiting = waitingKey(lobby, game, me)
   const discarded = game.discardSize ?? 0
   const refusedBy = game.refusedBy ?? null
+  const { phase } = game
   useEffect(() => {
     const before = prev.current
-    prev.current = { hand, played, discarded, refusedBy, waiting }
+    prev.current = { hand, played, discarded, refusedBy, waiting, phase }
     // Nothing on the first render: opening the page is not an event.
     if (!before) return
     // New cards in the hand: a new deal or a trade. The lobby and the hand arrive separately, so only the hand counts.
@@ -569,6 +590,8 @@ function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: s
     const declined = refusedBy !== null && refusedBy !== before.refusedBy
     if (declined) playDeclined()
     // Whoever was not ready is asked again after a declined trade; the ping waits so both are heard.
-    if (waiting && waiting !== before.waiting) playTurn(declined ? DECLINED_LENGTH : 0)
-  }, [hand, played, discarded, refusedBy, waiting])
+    // Not for a player who takes back being ready, which is the only way to be waited for again within that phase.
+    const tookBack = phase === 'openTrade' && before.phase === 'openTrade'
+    if (waiting && waiting !== before.waiting && !tookBack) playTurn(declined ? DECLINED_LENGTH : 0)
+  }, [hand, played, discarded, refusedBy, waiting, phase])
 }

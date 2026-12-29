@@ -516,6 +516,19 @@ describe('a round', () => {
     expect(s.ready).toEqual([])
   })
 
+  it('lets a player take back being ready until play starts', () => {
+    let s = newRound(['A', 'B'], 6, seeded(3))
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'ready' }], ['A', { type: 'unready' }]])
+    expect(s.ready).toEqual([])
+    // The other being ready is not enough to start then.
+    s = run(s, [['B', { type: 'ready' }]])
+    expect(s.phase).toBe('openTrade')
+    // Nothing to take back is no problem, as the request may be sent twice.
+    s = run(s, [['A', { type: 'unready' }], ['A', { type: 'ready' }]])
+    expect(s.phase).toBe('play')
+    expect(() => apply(s, 'A', { type: 'unready' }, seeded(1))).toThrow('wrongPhase')
+  })
+
   it('makes each open trade as soon as the player has picked', () => {
     let s = newRound(seats, 4, seeded(6))
     s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'propose', count: 2 }], ['B', { type: 'vote', accept: true }], ['C', { type: 'vote', accept: true }]])

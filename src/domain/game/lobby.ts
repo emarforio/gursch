@@ -140,6 +140,7 @@ export function isAction(v: unknown): v is Action {
   switch (v.type) {
     case 'throw':
     case 'ready':
+    case 'unready':
     case 'veto':
       return true
     case 'propose':
