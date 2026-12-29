@@ -310,6 +310,18 @@ button {
   animation: your-turn 350ms ease-out;
 }
 
+/* The tag of a player who still has something to do. The colour pulses rather than the opacity, as the seat and the
+   table would show through the tag. */
+@keyframes todo-pulse {
+  50% {
+    background-color: #fef3c7;
+  }
+}
+
+.todo-pulse {
+  animation: todo-pulse 2s ease-in-out infinite;
+}
+
 /* Emotes in colour. Some systems have a text font that draws the common ones as black outlines. */
 .color-emoji {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
@@ -359,6 +371,7 @@ button {
   }
   .turn-marker[data-mine='true'],
   .your-turn,
+  .todo-pulse,
   .card-slide,
   .set-name,
   .emote,
