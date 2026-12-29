@@ -466,7 +466,8 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
   const score = game.phase === 'over' ? game.result?.scores[id] : undefined
   // The open trade this player has suggested, while everyone votes on it.
   const proposal = game.phase === 'openVote' && game.open?.proposerId === id ? game.open.count : null
-  const vetoed = game.phase === 'openTrade' && game.vetoedBy === id
+  // Stays through the first trick, as a veto starts play and the others should see why.
+  const vetoed = game.vetoedBy === id && (game.phase === 'openTrade' || (game.phase === 'play' && game.tricks.length === 0))
   const corner = `absolute -top-3.5 ${right ? '-right-2' : '-right-3.5'} flex items-center rounded-full shadow-md`
   const out = started && trick.out.includes(id)
   const holds = started && trick.holderId === id

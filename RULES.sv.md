@@ -155,7 +155,7 @@ Där reglerna ovan lämnar något öppet spelar appen så här:
 
 - **Slänga en svag hand** går bara medan den som börjar bestämmer det första bytet. Det går alltså inte i rundor med ett eller två kort. Den nya handen har inget uppvänt kort.
 - **Öppna byten** kan föreslås av vem som helst, ett i taget, tills alla har tryckt på ”Redo att spela”. Varje antal kort kan bara föreslås en gång tills ett öppet byte har gjorts. Ett öppet byte kan vara högst lika många kort som man har på handen. Om ett föreslaget byte nekas är den som var redo fortfarande redo. Den som föreslog ett byte är markerad vid bordet, och alla som säger ja eller nej får en tumme upp eller ner en kort stund.
-- **Stoppa öppna byten:** när du är redo kan du stoppa öppna byten, och sedan kan inga fler föreslås den rundan.
+- **Stoppa öppna byten:** när du är redo kan du stoppa öppna byten. Då kan inga fler föreslås den rundan, och spelet börjar direkt, även om andra inte har tryckt på ”Redo att spela”. Den som stoppade bytena är markerad under första sticket.
 - **När leken tar slut** blandas slänghögen och blir den nya leken.
 - **Efter en runda** dröjer det några sekunder innan nästa kan delas ut, så att alla ser hur den slutade.
 - **Det uppvända kortet från given** ligger på bordet framför varje spelare bara tills det första bytet är bestämt (med två kort var, tills ett öppet byte görs eller spelet börjar). Sedan får man komma ihåg det.
