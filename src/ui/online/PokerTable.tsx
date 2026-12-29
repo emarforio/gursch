@@ -484,7 +484,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
       onClick={onOpen}
       aria-label={t.play.seatPlays(name)}
       aria-current={turn ? 'step' : undefined}
-      className={`absolute flex w-max flex-col items-center rounded-xl px-2 pt-0.5 pb-1 text-center shadow-md ${
+      className={`absolute flex w-max flex-col items-center rounded-xl px-2 pt-0.5 pb-2 text-center shadow-md ${
         turn ? 'bg-accent text-accent-text' : 'bg-surface text-text ring-1 ring-black/10'
       }`}
       style={{ ...style, minWidth }}
@@ -493,7 +493,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
       {/* Whom a tie is counted from. */}
       {startedLast && <span className={`${pill} ${amber} -top-2.5`}>{t.tie.startedMark}</span>}
       {tie && (
-        <span className={`${pill} -bottom-2.5 ${tie === 'tied' ? 'bg-surface text-text ring-1 ring-black/15' : `${amber} ring-2 ring-amber-500`}`}>
+        <span className={`${pill} -bottom-3 ${tie === 'tied' ? 'bg-surface text-text ring-1 ring-black/15' : `${amber} ring-2 ring-amber-500`}`}>
           {tie === 'won' ? t.tie.wonMark : tie === 'lost' ? t.tie.lostMark : t.tie.tiedMark}
         </span>
       )}
@@ -525,7 +525,7 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
         </span>
       )}
       {emoji && (
-        <span aria-hidden className="text-xl leading-6">
+        <span aria-hidden className="text-xl leading-5.5">
           {emoji}
         </span>
       )}
@@ -550,11 +550,12 @@ function Seat({ id, name, emoji, game, balance, status, vote, result, tie, start
           </>
         )}
       </span>
-      {/* Who still has to choose, agree or say they are ready: amber and pulsing, so it is hard to miss. */}
+      {/* Who still has to choose, agree or say they are ready: amber and pulsing, so it is hard to miss.
+          It hangs from the bottom edge, and the padding of the seat keeps it clear of the text above. */}
       {status && (
         <span
-          className={`${pill} -bottom-2.5 ${
-            status.kind === 'todo' ? `${amber} ring-2 ring-amber-500 motion-safe:animate-pulse` : status.kind === 'wait' ? 'bg-sunken text-muted ring-1 ring-black/15' : 'bg-surface text-good ring-1 ring-good'
+          className={`${pill} -bottom-3 ${
+            status.kind === 'todo' ? `${amber} ring-2 ring-amber-500 todo-pulse` : status.kind === 'wait' ? 'bg-sunken text-muted ring-1 ring-black/15' : 'bg-surface text-good ring-1 ring-good'
           }`}
         >
           {status.kind === 'done' && '✓ '}
