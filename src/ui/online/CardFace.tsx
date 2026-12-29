@@ -51,7 +51,8 @@ export function CardFace({ card, size = 'lg', selected, fresh, onClick, disabled
           {suit}
         </span>
         {fresh && (
-          <span aria-hidden className="absolute top-0 right-0 rounded-tr-lg rounded-bl-md bg-amber-400 px-1 text-[10px] leading-4 font-bold text-black uppercase">
+          // On the left and narrow, so it still shows when the next card covers all but the edge of this one.
+          <span aria-hidden className="absolute bottom-0 left-0 min-w-5.5 rounded-tr-md rounded-bl-lg bg-amber-400 px-px text-center text-[9px] leading-4 font-bold text-black uppercase">
             {t.play.newTag}
           </span>
         )}
