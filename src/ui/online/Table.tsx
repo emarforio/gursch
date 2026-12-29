@@ -210,7 +210,7 @@ export function Table(props: Props) {
               {t.play.ready}
             </Button>
             {/* A single card cannot be traded, so that round has no open trade at all.
-                Once ready, a player can veto open trades for the rest of the round. */}
+                Once ready, a player can veto open trades, which starts play at once. */}
             {!single && (
               <div className="grid grid-cols-2 gap-2">
                 <Button className={`${withIcon} px-2`} disabled={busy || !canSuggest} onClick={() => setSuggesting(true)}>

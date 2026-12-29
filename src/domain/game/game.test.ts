@@ -546,14 +546,21 @@ describe('a round', () => {
     for (const id of seats) expect(s.hands[id]).toHaveLength(4)
   })
 
-  it('lets a player veto open trades for the rest of the round', () => {
-    let s = newRound(seats, 4, seeded(6))
+  it('starts play at once when a player vetoes open trades', () => {
+    let s = newRound(['A', 'B', 'C'], 5, seeded(3))
     s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }], ['A', { type: 'ready' }], ['A', { type: 'veto' }]])
     expect(s.vetoedBy).toBe('A')
+    expect(s.phase).toBe('play')
+    expect(s.trick!.turnId).toBe(s.leaderId)
+    expect(() => apply(s, 'B', { type: 'propose', count: 1 }, seeded(1))).toThrow('wrongPhase')
+  })
+
+  it('finishes a game stored when a veto still waited for everyone', () => {
+    let s = newRound(['A', 'B', 'C'], 5, seeded(3))
+    s = run(s, [[s.leaderId, { type: 'chooseTrade', cards: [] }]])
+    s = { ...s, vetoedBy: 'A', ready: ['A'] }
     expect(() => apply(s, 'B', { type: 'propose', count: 1 }, seeded(1))).toThrow('vetoed')
-    // Vetoing also says you are ready, so the last one to veto can start play.
-    s = run(s, [['B', { type: 'ready' }], ['C', { type: 'veto' }]])
-    expect(s.vetoedBy).toBe('A')
+    s = run(s, [['B', { type: 'ready' }], ['C', { type: 'ready' }]])
     expect(s.phase).toBe('play')
   })
 

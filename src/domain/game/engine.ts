@@ -14,7 +14,7 @@ import type { PlayProblem, Trick } from './trick'
  *   firstDiscard everyone picks the cards to discard; they are thrown at once, and new cards are dealt
  *                in seat order from the leader as soon as everyone before has thrown theirs
  *   openTrade    anyone may suggest an open trade, each number of cards once until a trade is made;
- *                a player may veto open trades for the rest of the round; play starts when everyone is ready
+ *                play starts when everyone is ready, or at once when a player vetoes open trades
  *   openVote     everyone has to agree to the suggested open trade
  *   openTake     everyone picks which of their face-up cards to take, and what to discard for them;
  *                each player's trade is made as soon as they have picked
@@ -85,7 +85,7 @@ export type GameState = {
    * open trade is suggested or play starts. Missing in games stored before it existed.
    */
   lastOpen?: { offered: Record<string, Card[]>; taken: Record<string, Card[]> } | null
-  /** Who vetoed open trades for the rest of the round, so none can be suggested. Missing in games stored before it existed. */
+  /** Who vetoed open trades, which started play. Missing in games stored before it existed. */
   vetoedBy?: string | null
   /** Who refused the last suggested open trade. */
   refusedBy: string | null
@@ -103,7 +103,7 @@ export type Action =
   | { type: 'chooseTrade'; cards: Card[] }
   | { type: 'discard'; cards: Card[] }
   | { type: 'ready' }
-  /** No open trades for the rest of the round. The player who vetoes is ready to play. */
+  /** No more open trades this round: play starts at once, whoever is ready. */
   | { type: 'veto' }
   | { type: 'propose'; count: number }
   | { type: 'vote'; accept: boolean }
@@ -401,13 +401,14 @@ export function apply(state: GameState, playerId: string, action: Action, random
     case 'veto': {
       need('openTrade')
       s.vetoedBy ??= playerId
-      if (!s.ready.includes(playerId)) s.ready.push(playerId)
-      if (s.seats.every((id) => s.ready.includes(id))) startPlay(s)
+      // With no trades left to suggest there is nothing to wait for.
+      startPlay(s)
       return s
     }
 
     case 'propose': {
       need('openTrade')
+      // Only in a game stored when a veto still waited for everyone to be ready.
       if (s.vetoedBy) throw new GameError('vetoed')
       const max = maxOpenTrade({ ...s, cardsLeft: s.deck.length + s.discard.length })
       if (!Number.isInteger(action.count) || action.count < 1 || action.count > max) throw new GameError('badCount')
