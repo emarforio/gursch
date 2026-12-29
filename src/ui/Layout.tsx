@@ -16,7 +16,8 @@ export function Layout() {
   const location = useLocation()
   const main = useRef<HTMLElement>(null)
   // The shared view is also shown on a wall or a TV, so it uses the whole width.
-  const width = location.pathname.startsWith('/s/') ? 'max-w-none' : 'max-w-3xl'
+  // A page that marks itself with `data-wide`, such as the online table, gets most of a wide screen and exactly its height.
+  const width = location.pathname.startsWith('/s/') ? 'max-w-none' : 'max-w-3xl wall:group-has-[[data-wide]]/app:max-w-[120rem]'
 
   const pages: { to: string; label: string; icon: IconName }[] = [
     { to: '/', label: t.nav.game, icon: 'score' },
@@ -44,7 +45,7 @@ export function Layout() {
   }, [open])
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="group/app flex h-full flex-col">
       <a
         href="#main"
         onClick={(e) => {
@@ -133,10 +134,11 @@ export function Layout() {
         id="main"
         ref={main}
         tabIndex={-1}
-        className="flex-1 overflow-y-auto outline-none"
+        // `relative` so that text only for screen readers, placed absolutely, scrolls in here and not with the whole window.
+        className="relative flex-1 overflow-y-auto outline-none"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className={`mx-auto flex min-h-full ${width} flex-col px-4 py-5`}>
+        <div className={`mx-auto flex min-h-full ${width} flex-col px-4 py-5 wall:group-has-[[data-wide]]/app:h-full`}>
           {loading ? (
             <p className="text-muted" role="status">
               {t.nav.loading}

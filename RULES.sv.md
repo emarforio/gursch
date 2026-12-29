@@ -147,7 +147,7 @@ Om du är inloggad när du spelar finns spelet i din historik efteråt, oavsett 
 
 Alla väljer en avatar när de går med. Den vars tur det är markeras vid bordet, och appen plingar när den väntar på dig, till exempel när det är din tur eller när du ska välja ett byte (ljudet kan stängas av högst upp vid bordet). Den som börjar bestämmer det första bytet genom att välja de kort hen vill byta, och alla byter sedan lika många. Kort du fick i ett byte är märkta som nya fram till nästa steg i spelet, och bara de kort du får spela går att välja.
 
-Korten som alla spelar ligger kvar på bordet framför dem, lägst först. Tryck på en spelare för att se allt den har spelat i rundan. Tryck på smileyn i hörnet av bordet för att visa en emoji eller gurkan Gurka ovanför din plats en liten stund. Varje spelares saldo visas vid namnet, och ställningen, pengadiagrammet och poängen finns under bordet.
+Korten som alla spelar ligger kvar på bordet framför dem, lägst först. Tryck på en spelare för att se allt den har spelat i rundan. Tryck på smileyn i hörnet av bordet för att visa en emoji eller gurkan Gurka ovanför din plats en liten stund. Varje spelares saldo visas vid namnet, och ställningen, pengadiagrammet och poängen finns under bordet, eller bredvid det på en bred skärm.
 
 När alla har något att göra samtidigt, till exempel trycka på ”Redo att spela”, är varje spelare märkt med om de har gjort det. Byten görs så fort det går: i det första bytet hamnar dina kort i slänghögen så fort du har valt dem, och du får nya när alla före dig, räknat från den som börjar, har bytt. I ett öppet byte görs ditt byte så fort du har valt. Leken och slänghögen ligger mitt på bordet. Slänghögen blandas till en ny lek först när leken är slut.
 

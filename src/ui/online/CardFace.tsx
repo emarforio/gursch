@@ -5,11 +5,11 @@ import { useT } from '../../i18n'
 
 const SUITS = ['♠', '♥', '♦', '♣'] as const
 
-export type CardSize = 'lg' | 'sm' | 'xs'
+export type CardSize = 'lg' | 'md' | 'sm' | 'xs'
 
 type Props = {
   card: Card
-  /** `lg` in the hand, `sm` and `xs` on the table. */
+  /** `lg` in the hand, the others on the table. */
   size?: CardSize
   selected?: boolean
   /** A card just got in a trade, marked so it is easy to spot in the hand. */
@@ -20,8 +20,15 @@ type Props = {
 
 const boxes: Record<CardSize, string> = {
   lg: 'h-21 w-14 rounded-lg',
+  md: 'h-16 w-12 rounded-lg',
   sm: 'h-12 w-9 rounded-md',
   xs: 'h-9 w-6.5 rounded',
+}
+
+const corners = {
+  md: 'top-1 left-1.5 gap-0.5 text-lg',
+  sm: 'top-1 left-1 gap-0.5 text-sm',
+  xs: 'top-0.5 left-0.5 text-[11px]',
 }
 
 /**
@@ -58,7 +65,7 @@ export function CardFace({ card, size = 'lg', selected, fresh, onClick, disabled
         )}
       </>
     ) : (
-      <span className={`absolute flex flex-col items-center leading-none ${size === 'sm' ? 'top-1 left-1 gap-0.5 text-sm' : 'top-0.5 left-0.5 text-[11px]'}`}>
+      <span className={`absolute flex flex-col items-center leading-none ${corners[size]}`}>
         <span className="font-bold">{t.common.card(value)}</span>
         <span aria-hidden>{suit}</span>
       </span>

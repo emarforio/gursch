@@ -129,16 +129,17 @@ function placeOf(i: number, count: number): Place {
 /** Half the width of the felt at a height, both in percent of the table. */
 const feltAt = (y: number) => SEAT_X * Math.sqrt(Math.max(0, 1 - (y / SEAT_Y) ** 2))
 
-/** The position of a seat. At a side its outer edge follows the felt, but never comes close to the edge of the screen. */
+/** The position of a seat. At a side its outer edge follows the felt, with room for the seat where the table is small, but never comes close to the edge of the screen. */
 function seatStyle({ side, seat }: Place): CSSProperties {
   if (!side) return { ...fromMiddle(seat), transform: 'translate(-50%, -50%)' }
-  const edge = `max(${50 - feltAt(seat[1]) - 22}cqw, -2.25rem, 50cqw - 50vw + 10px)`
+  const edge = `max(${50 - feltAt(seat[1])}cqw - max(22cqw, 6.25rem), -1 * var(--seat-out), 50cqw - 50vw + 10px)`
   return { [side]: edge, top: `${50 + seat[1]}%`, transform: 'translateY(-50%)' }
 }
 
 /** How far a card lies over the one before it, which shows its value. Two characters, such as 10, need more room. */
 function overlap(size: CardSize, before: string): string {
   const wide = before.length > 1
+  if (size === 'md') return wide ? '-ml-4.5' : '-ml-6'
   if (size === 'sm') return wide ? '-ml-3.5' : '-ml-4.5'
   return wide ? '-ml-2.5' : '-ml-3.5'
 }
@@ -151,25 +152,25 @@ function overlap(size: CardSize, before: string): string {
 function squeeze(size: CardSize, count: number, players: number): CSSProperties | undefined {
   if (count <= 4) return undefined
   const row = players === 2 ? '42cqw' : players <= 6 ? '20cqw' : '15cqw'
-  const card = size === 'sm' ? '2.25rem' : '1.625rem'
+  const card = { lg: '3.5rem', md: '3rem', sm: '2.25rem', xs: '1.625rem' }[size]
   return { marginLeft: `min(-0.875rem, calc((${row} - ${card}) / ${count - 1} - ${card}))` }
 }
 
 const fromMiddle = ([x, y]: Point): CSSProperties => ({ left: `${50 + x}%`, top: `${50 + y}%` })
 
-/** Whether the table is wider than on a phone, so that more large cards fit. */
-function useRoomy(box: RefObject<HTMLElement | null>): boolean {
-  const [roomy, setRoomy] = useState(false)
+/** Whether the table is wider than on a phone, so that more large cards fit, and whether it is so wide that they can be larger still. */
+function useRoom(box: RefObject<HTMLElement | null>): { roomy: boolean; spacious: boolean } {
+  const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const table = box.current
     if (!table) return
-    const measure = () => setRoomy(table.clientWidth >= 420)
+    const measure = () => setWidth(table.clientWidth)
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(table)
     return () => watch.disconnect()
   }, [box])
-  return roomy
+  return { roomy: width >= 420, spacious: width >= 590 }
 }
 
 /**
@@ -260,7 +261,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const [viewing, setViewing] = useState<string | null>(null)
   const order = me ? fromSeat(game.seats, me) : game.seats
   const box = useRef<HTMLDivElement>(null)
-  const roomy = useRoomy(box)
+  const { roomy, spacious } = useRoom(box)
   // Cards lie between each seat and the piles in the middle, clear of both.
   const placeAt = (i: number) => placeOf(i, order.length)
 
@@ -272,7 +273,7 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
   const most = Math.max(...order.map((id) => cardsInFront(game, shown, id).length))
   const players = order.length
   const large = roomy ? players <= 3 || most <= (players === 4 ? 3 : players <= 6 ? 2 : 0) : players <= 4 && most <= 2
-  const size: CardSize = large ? 'sm' : 'xs'
+  const size: CardSize = large ? (spacious ? 'md' : 'sm') : spacious ? 'sm' : 'xs'
   const turn = turnOf(game)
   const outcome = game.phase === 'over' && game.result ? resolveRound(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
   const ties = game.phase === 'over' && game.result ? tieBreaks(game.seats, game.result.scores, game.result.lastTrickLeaderId) : null
@@ -311,8 +312,10 @@ export function PokerTable({ code, game, placed, session, me, nameOf, emojiOf }:
 
   return (
     <>
+      {/* On a wide screen the table is as large as the height allows. That is less the header, the heading and the tallest the bar
+          with the hand usually gets, not its height right now, so the table keeps its size through the round. */}
       {/* `isolate` keeps everything on the table, such as stars and emotes, underneath the bar with the hand. */}
-      <div ref={box} className={`relative isolate mx-auto mt-5 aspect-square w-full max-w-md [container-type:inline-size]`}>
+      <div ref={box} className={`relative isolate mx-auto mt-5 aspect-square w-full max-w-md [--seat-out:2.25rem] wall:[--seat-out:5rem] wall:max-w-[clamp(19rem,100dvh-33rem,40rem)] [container-type:inline-size]`}>
         <Felt inset="inset-x-[14%] inset-y-[7%]" />
         <Piles deck={game.deckSize ?? game.cardsLeft} discard={game.discardSize ?? 0} />
 

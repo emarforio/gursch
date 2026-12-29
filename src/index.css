@@ -88,7 +88,7 @@
   color-scheme: dark;
 }
 
-/* A landscape screen at least as wide as a laptop, such as a TV on the wall. The shared view fills it without scrolling. */
+/* A landscape screen at least as wide as a laptop, such as a TV on the wall. The shared view and the online table fill it without scrolling. */
 @custom-variant wall (@media (min-width: 64rem) and (orientation: landscape));
 
 /* On such a screen the shared view's text grows with the width, so it can be read from across the room. */
