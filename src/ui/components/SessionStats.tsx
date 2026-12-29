@@ -5,54 +5,56 @@ import { useT } from '../../i18n'
 import { fmtPercent, fmtSigned } from '../format'
 import { Avatar } from './Avatar'
 import { LineChart, seriesColor } from './Charts'
+import { Fold } from './Fold'
 
 /**
  * The standings and the money chart of a session, shown both to people
  * watching a shared session and to the players at an online table.
  */
 
-type Props = { session: Session; person: (id: string) => SessionPlayer }
+/** `foldable` lets a player fold it away. The shared view does not, as nobody touches a screen on the wall. */
+type Props = { session: Session; person: (id: string) => SessionPlayer; foldable?: boolean }
 
 /** Each player's balance after every round, as a chart. */
-export function MoneyChart({ session, person, fill = false, className = '' }: Props & { fill?: boolean; className?: string }) {
+export function MoneyChart({ session, person, fill = false, foldable = false, className = '' }: Props & { fill?: boolean; className?: string }) {
   const t = useT()
   const stats = computeStats([session])
   const order = session.players.map((p) => p.id)
   return (
-    <div className={`flex flex-col rounded-xl bg-surface p-3 ${className}`}>
-      <h2 className="mb-2 font-semibold">{t.common.moneyOverTime}</h2>
-      <LineChart
-        fill={fill}
-        series={stats.timeline.ids.map((pid) => {
-          let value = 0
-          return {
-            id: pid,
-            name: person(pid).name,
-            color: seriesColor(order.indexOf(pid)),
-            values: [0, ...stats.timeline.points.map((p) => (value = p[pid] ?? value))],
-          }
-        })}
-      />
-    </div>
+    <Fold id={foldable ? 'chart' : undefined} title={t.common.moneyOverTime} heading="px-3 pt-3 pb-2" className={`flex flex-col rounded-xl bg-surface ${className}`}>
+      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+        <LineChart
+          fill={fill}
+          series={stats.timeline.ids.map((pid) => {
+            let value = 0
+            return {
+              id: pid,
+              name: person(pid).name,
+              color: seriesColor(order.indexOf(pid)),
+              values: [0, ...stats.timeline.points.map((p) => (value = p[pid] ?? value))],
+            }
+          })}
+        />
+      </div>
+    </Fold>
   )
 }
 
 /** Everyone in the session, best balance first, with wins, losses and how often they won. */
-export function Standings({ session, person }: Props) {
+export function Standings({ session, person, foldable = false }: Props) {
   const t = useT()
   const totals = sessionTotals(session)
   const order = session.players.map((p) => p.id)
   const ids = Object.keys(totals).sort(
     (a, b) => totals[b]!.balance - totals[a]!.balance || totals[b]!.wins - totals[a]!.wins || order.indexOf(a) - order.indexOf(b),
   )
-  // Players level on money share a place. Losses are left out where the table is narrow, on a phone or in a column, to leave room for the names.
+  // Players level on money share a place. Losses are left out where the table is narrow, on a phone or in a column, and the win rate too where it is narrower than that, to leave room for the names.
   const place = (id: string) => 1 + ids.filter((other) => totals[other]!.balance > totals[id]!.balance).length
   // The number columns are as narrow as their contents, so the names get the rest.
   const num = 'w-px whitespace-nowrap px-2 py-1.5 text-right tabular'
 
   return (
-    <div className="@container rounded-xl bg-surface">
-      <h2 className="px-3 pt-3 pb-1 font-semibold">{t.shared.standings}</h2>
+    <Fold id={foldable ? 'standings' : undefined} title={t.shared.standings} heading="px-3 pt-3 pb-2" className="@container rounded-xl bg-surface">
       <table className="w-full">
         <thead>
           <tr className="text-sm text-muted">
@@ -69,7 +71,7 @@ export function Standings({ session, person }: Props) {
             <th scope="col" className={`${num} hidden font-medium @md:table-cell`}>
               {t.table.losses}
             </th>
-            <th scope="col" className={`${num} font-medium`}>
+            <th scope="col" className={`${num} hidden font-medium @min-[20.5rem]:table-cell`}>
               {t.shared.winRate}
             </th>
             <th scope="col" className={`${num} pr-3 font-medium`}>
@@ -96,7 +98,7 @@ export function Standings({ session, person }: Props) {
                 </th>
                 <td className={num}>{x.wins}</td>
                 <td className={`${num} hidden @md:table-cell`}>{x.losses}</td>
-                <td className={`${num} text-muted`}>{fmtPercent(x.wins, x.rounds)}</td>
+                <td className={`${num} hidden text-muted @min-[20.5rem]:table-cell`}>{fmtPercent(x.wins, x.rounds)}</td>
                 <td className={`${num} pr-3 text-lg font-bold ${x.balance > 0 ? 'text-good' : x.balance < 0 ? 'text-bad' : 'text-muted'}`}>
                   {fmtSigned(x.balance)}
                 </td>
@@ -105,6 +107,6 @@ export function Standings({ session, person }: Props) {
           })}
         </tbody>
       </table>
-    </div>
+    </Fold>
   )
 }
