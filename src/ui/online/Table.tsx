@@ -11,6 +11,7 @@ import { cardsToPlay, checkPlay, selectable } from '../../domain/game/trick'
 import type { Dictionary } from '../../i18n'
 import { useT } from '../../i18n'
 import { BottomBar } from '../components/BottomBar'
+import { TieBreak } from '../components/TieBreak'
 import { Button } from '../components/Button'
 import { ConfirmButton } from '../components/Controls'
 import { Icon } from '../components/Icon'
@@ -356,6 +357,9 @@ export function Table(props: Props) {
           <span className="font-semibold">{nameOf(recorded.loserId)}</span> {t.common.owes}{' '}
           <span className="font-semibold">{nameOf(recorded.winnerId)}</span> <span className="tabular font-bold">{fmtMoney(recorded.amount)}</span>
         </p>
+      )}
+      {game.phase === 'over' && game.result && (
+        <TieBreak seats={game.seats} scores={game.result.scores} leaderId={game.result.lastTrickLeaderId} nameOf={nameOf} />
       )}
 
       {/* The same as people watching see: standings and the money chart, then round by round. */}

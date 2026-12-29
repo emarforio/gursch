@@ -345,6 +345,7 @@ Only players signed in with Google can create a lobby, so every online game has 
 - Cards got in a trade are marked "New" in the hand until the next step of the game: the first trade being chosen, an open trade being suggested, or play starting.
 - The starter chooses the first trade by picking the cards to discard (`chooseTrade` carries the cards); the number picked is what everyone trades.
 - At the end of a round the winner's seat gets a crown and the loser's a sad face. "Play another round" counts down 5 seconds first, so everyone sees how the round ended (2026-12-01, Erik). Only the app waits; the function does not enforce it.
+- When a tie decided the winner or the loser, the tied seats are tagged "won tie", "lost tie" or "tied", and the player who started the last trick "started". `TieBreak.tsx` below the table says who won or lost on the tie-break and why; the score entry uses it too (2026-12-29, Erik).
 - While an open trade is voted on, the seat of the player who suggested it has a badge such as "2 🂠 ?". A player who agrees or says no gets a thumb up or down by their seat for 2 seconds. These replaced a notice below the table saying who said no.
 - A player who has vetoed open trades has a red no-entry mark on their seat for the rest of the open trade phase.
 - The turn marker measures the seat it sits behind, so it fits however much the seat shows.

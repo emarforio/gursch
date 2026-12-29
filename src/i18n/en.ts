@@ -97,7 +97,6 @@ export const en = {
     tieQuestion: 'There is a tie. Who started the last trick?',
     formulaError: (problem: string) => `The money formula gave an error: ${problem}. Change it in the session settings.`,
     formulaFailed: 'The formula failed',
-    tieDecided: (name: string) => `Tie decided from ${name}, who started the last trick.`,
     change: 'Change',
     finishedOn: 'Finished on',
     finish: 'Finish',
@@ -358,6 +357,21 @@ export const en = {
     '🤡': 'Clown',
     '🐔': 'Chicken',
     '🍀': 'Pure luck',
+  },
+
+  tie: {
+    title: 'Tie-break',
+    won: (name: string) => `${name} wins on the tie-break`,
+    lost: (name: string) => `${name} loses on the tie-break`,
+    tiedLow: (names: string, score: number) => `Tied for the lowest score, ${score}: ${names}.`,
+    tiedHigh: (names: string, score: number) => `Tied for the highest score, ${score}: ${names}.`,
+    startedLast: (name: string) => `${name} started the last trick, which counts as closest.`,
+    closest: (name: string, leader: string) => `Counted clockwise, ${name} sits closest to ${leader}, who started the last trick.`,
+    furthest: (name: string, leader: string) => `Counted clockwise, ${name} sits furthest from ${leader}, who started the last trick.`,
+    wonMark: 'won tie',
+    lostMark: 'lost tie',
+    tiedMark: 'tied',
+    startedMark: 'started',
   },
 
   play: {
