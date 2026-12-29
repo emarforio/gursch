@@ -91,6 +91,13 @@ const paths = {
       <path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.01M15 9.5v.01" />
     </>
   ),
+  // A box seen from a corner: the table in 3D.
+  cube: (
+    <>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+      <path d="M4 7.5l8 4.5l8-4.5M12 12v9" />
+    </>
+  ),
   soundOn: (
     <>
       <path d="M11 5L6 9H3v6h3l5 4V5z" />

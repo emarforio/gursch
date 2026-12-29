@@ -526,3 +526,15 @@ export function awaiting(g: PublicGame): string[] {
       return []
   }
 }
+
+/**
+ * The cards on the discard pile as everyone sees it: the ones discarded, and
+ * those of the tricks that have been cleared away. The last trick lies on the
+ * table until the next one is started. Nothing is drawn once play has started,
+ * so the cards played are not in `discardSize`, which is what can be drawn.
+ */
+export function discardPile(g: PublicGame): number {
+  const lying = g.phase === 'over' || (g.trick !== null && g.trick.required === 0) ? 1 : 0
+  const cleared = g.tricks.slice(0, Math.max(0, g.tricks.length - lying))
+  return (g.discardSize ?? 0) + cleared.reduce((sum, trick) => sum + Object.values(trick.plays).reduce((n, cards) => n + cards.length, 0), 0)
+}

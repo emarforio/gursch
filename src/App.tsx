@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useT } from './i18n'
 import { Layout } from './ui/Layout'
@@ -14,6 +15,9 @@ import { SeatingPage } from './ui/pages/SeatingPage'
 import { SessionPage } from './ui/pages/SessionPage'
 import { SettingsPage } from './ui/pages/SettingsPage'
 import { SharedPage } from './ui/pages/SharedPage'
+
+// Left out of the build, as the condition is known when it is made.
+const TableTestPage = import.meta.env.DEV ? lazy(() => import('./ui/test/TableTestPage')) : null
 
 export function App() {
   const t = useT()
@@ -33,6 +37,7 @@ export function App() {
         <Route path="players" element={<PlayersPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {TableTestPage && <Route path="test/table" element={<Suspense><TableTestPage /></Suspense>} />}
         <Route path="*" element={<Placeholder title={t.nav.notFound} note={t.nav.notFoundNote} />} />
       </Route>
     </Routes>

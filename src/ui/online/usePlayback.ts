@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { PublicGame } from '../../domain/game/engine'
-import { framesBetween } from '../../domain/game/playback'
+import { framesBetween, SLIDE_MS } from '../../domain/game/playback'
 import type { Frame } from '../../domain/game/playback'
 
 type State = {
@@ -35,9 +35,10 @@ function receive(state: State, round: number, game: PublicGame): State {
 /**
  * The game as the table shows it, a moment behind what has been received: cards
  * played in the same update are shown one play at a time, and the turn moves on
- * once they have landed. The page opens on the game as it is.
+ * once they have landed. The page opens on the game as it is. `slideMs` is how
+ * long a card is on its way.
  */
-export function usePlayback(game: PublicGame, round: number): Frame {
+export function usePlayback(game: PublicGame, round: number, slideMs = SLIDE_MS): Frame {
   const [stored, setState] = useState(() => settled(round, game))
   let state = stored
   if (state.latest !== game || state.round !== round) {
@@ -50,9 +51,9 @@ export function usePlayback(game: PublicGame, round: number): Frame {
   const more = state.frames.length > 1
   useEffect(() => {
     if (!more) return
-    const timer = setTimeout(() => setState((s) => (s.frames[0] === now ? { ...s, frames: s.frames.slice(1) } : s)), now.ms)
+    const timer = setTimeout(() => setState((s) => (s.frames[0] === now ? { ...s, frames: s.frames.slice(1) } : s)), now.placed ? slideMs : now.ms)
     return () => clearTimeout(timer)
-  }, [now, more])
+  }, [now, more, slideMs])
 
   useEffect(() => {
     const catchUp = () => document.hidden && setState((s) => settled(s.round, s.latest))

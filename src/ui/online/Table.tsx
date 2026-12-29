@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Failure } from '../../data/failure'
 import { isWeakHand, sortCards, valueOf } from '../../domain/game/cards'
 import type { Card } from '../../domain/game/cards'
-import { awaiting, fromSeat, maxOpenTrade } from '../../domain/game/engine'
+import { awaiting, discardPile, fromSeat, maxOpenTrade } from '../../domain/game/engine'
 import type { Action, PublicGame } from '../../domain/game/engine'
 import type { Lobby, LobbyProblem } from '../../domain/game/lobby'
 import { SLIDE_MS } from '../../domain/game/playback'
@@ -21,10 +21,13 @@ import { MoneyChart, Standings } from '../components/SessionStats'
 import { SettleUp } from '../components/SettleUp'
 import { fmtMoney } from '../format'
 import { DECLINED_LENGTH, playCard, playDeal, playDeclined, playTurn, setSoundOn, useSoundOn } from '../sound'
+import { Table3DButton, useTable3D } from '../table3d/choice'
+import { PLAY_MS } from '../table3d/types'
 import { useWakeLock } from '../wakeLock'
 import { useWide } from '../wide'
 import { CardFace, cardList, Fan } from './CardFace'
 import { PokerTable, turnOf } from './PokerTable'
+import { PokerTable3D } from './PokerTable3D'
 import { RulesDialog, RulesNotice } from './Rules'
 import { failureText } from './useLobby'
 import { usePlayback } from './usePlayback'
@@ -81,11 +84,17 @@ const toggle = (list: Card[], card: Card) => (list.includes(card) ? list.filter(
 /** The game as one player sees it: everyone's public cards, the prompt, and their own hand with what they can do. */
 export function Table(props: Props) {
   const { lobby, me, isHost, busy, nameOf, submit } = props
+  const wide = useWide()
+  const choice = useTable3D()
+  // In 3D the hand and the cards on offer lie at the table itself, and the bar below it is lower.
+  const solid = wide && choice.on && !choice.failed
+  const slideMs = solid ? PLAY_MS : SLIDE_MS
   // The table is a moment behind, as it shows the cards being played one at a time.
-  const { game: shown, placed } = usePlayback(props.game, lobby.round)
-  // What the player can do never waits for that, except that the round is not over until its last card is shown.
+  const { game: shown, placed } = usePlayback(props.game, lobby.round, slideMs)
+  // Everything else waits for the table: seeing which cards can be played would give away the card on its way.
+  const game = shown
+  const behind = shown !== props.game
   const ending = props.game.phase === 'over' && shown.phase !== 'over'
-  const game = ending ? shown : props.game
   const over = game.phase === 'over'
   const t = useT()
   const [selected, setSelected] = useState<Card[]>([])
@@ -99,7 +108,8 @@ export function Table(props: Props) {
   const trick = game.trick
 
   useWakeLock(true)
-  useTableSounds(lobby, props.game, shown, me, props.hand)
+  const waiting = behind ? null : waitingKey(lobby, props.game, me)
+  useTableSounds(props.game, shown, waiting, props.hand, slideMs)
   const cooldown = useCooldown(game.phase === 'over' ? `${lobby.round}` : null, NEXT_ROUND_COOLDOWN)
 
   // A new step of the game starts with nothing selected.
@@ -270,12 +280,13 @@ export function Table(props: Props) {
 
     case 'play': {
       if (!trick) break
-      const mine = !ending && me !== null && trick.turnId === me && hand !== null
+      const mine = !behind && me !== null && trick.turnId === me && hand !== null
       if (mine) {
         prompt = trick.required === 0 ? t.play.startTrick : t.play.follow(cardsToPlay(trick, me), t.common.card(trick.bar))
         pickHand = true
       } else {
-        prompt = trick.turnId ? t.play.turnOf(markName(nameOf(trick.turnId))) : ''
+        // Nothing while this player's own card is on its way.
+        prompt = trick.turnId && trick.turnId !== me ? t.play.turnOf(markName(nameOf(trick.turnId))) : ''
       }
       if (me) {
         const allowed = mine && selected.length > 0 && checkPlay(trick, me, hand, selected) === null
@@ -311,25 +322,23 @@ export function Table(props: Props) {
   // Once picked, the trade is made at once, so the cards are no longer on offer.
   const offered = game.phase === 'openTake' && me && !chosen ? sortCards(game.open?.offered[me] ?? []) : []
   const myTurn = me !== null && turnOf(game) === me
-  const waiting = waitingKey(lobby, props.game, me)
   // During your turn in a trick, the cards that cannot be part of any allowed play are not tappable.
   const playable = useMemo(() => {
-    if (ending || game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
+    if (behind || game.phase !== 'play' || !trick || !me || !hand || trick.turnId !== me) return null
     return selectable(trick, me, hand, selected)
-  }, [ending, game.phase, trick, me, hand, selected])
+  }, [behind, game.phase, trick, me, hand, selected])
   const soundOn = useSoundOn()
-  const wide = useWide()
-
-  const table = (
+  const header = (
     <>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t.play.heading(lobby.round, game.cardsDealt)}</h1>
-          <p className="mt-1 text-sm text-muted">{t.play.piles(game.deckSize ?? game.cardsLeft, game.discardSize ?? 0)}</p>
+          <p className="mt-1 text-sm text-muted">{t.play.piles(game.deckSize ?? game.cardsLeft, discardPile(shown))}</p>
         </div>
+        <div className="ml-auto flex gap-3">{wide && <Table3DButton />}</div>
         <Button
           size="sm"
-          className="ml-auto grid w-9 shrink-0 place-items-center px-0"
+          className="grid w-9 shrink-0 place-items-center px-0"
           aria-label={t.common.dealAndMoney}
           title={t.common.dealAndMoney}
           onClick={() => setShowRules(true)}
@@ -350,11 +359,10 @@ export function Table(props: Props) {
 
       {showRules && <RulesDialog lobby={lobby} onClose={() => setShowRules(false)} />}
       {!isHost && <RulesNotice lobby={lobby} />}
-
-      <PokerTable code={lobby.id} game={shown} placed={placed} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
-
-      <Notices game={game} t={t} nameOf={nameOf} card={card} />
-
+    </>
+  )
+  const result = (
+    <>
       {recorded && game.phase === 'over' && (
         <p className="mt-3 rounded-xl bg-surface px-3 py-2.5" role="status">
           <span className="font-semibold">{nameOf(recorded.loserId)}</span> {t.common.owes}{' '}
@@ -366,18 +374,30 @@ export function Table(props: Props) {
       )}
     </>
   )
+  const table = (
+    <>
+      {header}
+
+      <PokerTable code={lobby.id} game={shown} placed={placed} session={session} me={me} nameOf={nameOf} emojiOf={props.emojiOf} />
+
+      <Notices game={game} t={t} nameOf={nameOf} card={card} />
+
+      {result}
+    </>
+  )
+  // Amber whenever the game is waiting for this player, so it is plain that something is to be done.
+  const task = waiting ? (
+    <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
+      {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
+    </p>
+  ) : (
+    <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
+  )
   const bar = (
     <BottomBar>
       {/* Keeps its height whether or not it is your turn, so the hand does not jump. */}
       <div className={over ? 'mb-3' : 'mb-1 min-h-12'} role="status">
-        {/* Amber whenever the game is waiting for this player, so it is plain that something is to be done. */}
-        {waiting ? (
-          <p key={waiting} className="your-turn rounded-lg bg-amber-300 px-3 py-1.5 font-medium text-black">
-            {myTurn && <span className="font-bold">{t.play.yourTurn}</span>} <BoldNames text={prompt} />
-          </p>
-        ) : (
-          <p className="font-medium">{busy ? t.play.sending : <BoldNames text={prompt} />}</p>
-        )}
+        {task}
       </div>
       {offered.length > 0 && (
         <div className="mb-3">
@@ -460,13 +480,63 @@ export function Table(props: Props) {
     const column = 'relative min-h-0 overflow-x-hidden overflow-y-auto [scrollbar-width:thin]'
     const tall = 'min-[100rem]:relative min-[100rem]:min-h-0 min-[100rem]:overflow-y-auto [scrollbar-width:thin]'
     return (
-      <div data-wide className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] grid-rows-[minmax(0,1fr)] gap-6 min-[100rem]:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,3fr)]">
+      <div
+        data-wide
+        className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 ${
+          // The 3D table fills whatever room it gets, so it gets more.
+          solid
+            ? 'grid-cols-[minmax(0,2fr)_minmax(0,1fr)] min-[100rem]:grid-cols-[minmax(0,5fr)_minmax(0,2fr)_minmax(0,2fr)]'
+            : 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[100rem]:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,3fr)]'
+        }`}
+      >
         {/* Reaches out over the page's padding and has its own, as BottomBar expects of what it sticks to. */}
         <div className={`-mx-4 -my-5 [scrollbar-gutter:stable] ${column}`}>
-          <section className="flex min-h-full flex-col px-4 py-5">
-            {table}
-            {bar}
-          </section>
+          {solid ? (
+            <section className="flex h-full flex-col px-4 py-5">
+              {header}
+              <div className="relative mt-3 min-h-0 flex-1">
+                <PokerTable3D
+                  code={lobby.id}
+                  game={shown}
+                  placed={placed}
+                  session={session}
+                  me={me}
+                  nameOf={nameOf}
+                  emojiOf={props.emojiOf}
+                  hand={over ? null : hand}
+                  selected={selected}
+                  fresh={props.fresh}
+                  canPick={(c) => pickHand && !busy && (selected.includes(c) || !playable || playable.has(c))}
+                  shaded={(c) => playable !== null && !selected.includes(c) && !playable.has(c)}
+                  onPick={(c) => setSelected(toggle(selected, c))}
+                  offered={offered}
+                  taking={taking}
+                  onTake={(c) => !busy && setTaking(toggle(taking, c))}
+                />
+                <div className="pointer-events-none absolute top-0 left-3 max-w-xs">
+                  <Notices game={game} t={t} nameOf={nameOf} card={card} />
+                </div>
+              </div>
+              {/* The table keeps its size: a taller bar, such as when choosing the size of an open trade, grows up over the edge of it. */}
+              <div className="relative h-30 shrink-0">
+                <div className="absolute inset-x-0 bottom-0 grid min-h-full grid-cols-2 items-start gap-4 rounded-xl bg-bg pt-3">
+                  <div>
+                    <div role="status">{task}</div>
+                    {result}
+                    <p className="mt-1 text-sm text-bad" role="alert">
+                      {problem}
+                    </p>
+                  </div>
+                  <div>{actions}</div>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <section className="flex min-h-full flex-col px-4 py-5">
+              {table}
+              {bar}
+            </section>
+          )}
         </div>
         <div className={`${column} min-[100rem]:contents`}>
           <div className={tall}>
@@ -540,11 +610,10 @@ function waitingKey(lobby: Lobby, game: PublicGame, me: string | null): string |
  * to choose or discard for, an open trade to agree to or take from, or saying
  * they are ready to play.
  */
-function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: string | null, hand: Card[] | null) {
+function useTableSounds(game: PublicGame, shown: PublicGame, waiting: string | null, hand: Card[] | null, slideMs: number) {
   const prev = useRef<{ hand: Card[] | null; played: number; discarded: number; refusedBy: string | null; waiting: string | null } | null>(null)
   // Cards are heard as the table shows them, one play at a time.
   const played = shown.seats.reduce((n, id) => n + playedBy(shown, id).length, 0)
-  const waiting = waitingKey(lobby, game, me)
   const discarded = game.discardSize ?? 0
   const refusedBy = game.refusedBy ?? null
   useEffect(() => {
@@ -556,12 +625,12 @@ function useTableSounds(lobby: Lobby, game: PublicGame, shown: PublicGame, me: s
     const got = hand ? hand.filter((c) => !(before.hand ?? []).includes(c)).length : 0
     if (got > 0) playDeal(got)
     // Cards played, or thrown on the discard pile in a trade.
-    else if (played > before.played) playCard(SLIDE_MS / 1000 - 0.1)
+    else if (played > before.played) playCard(slideMs / 1000 - 0.1)
     else if (discarded > before.discarded) playCard()
     // Cleared when the next trade is suggested, so the same player declining again is heard too.
     const declined = refusedBy !== null && refusedBy !== before.refusedBy
     if (declined) playDeclined()
     // Whoever was not ready is asked again after a declined trade; the ping waits so both are heard.
     if (waiting && waiting !== before.waiting) playTurn(declined ? DECLINED_LENGTH : 0)
-  }, [hand, played, discarded, refusedBy, waiting])
+  }, [hand, played, discarded, refusedBy, waiting, slideMs])
 }
